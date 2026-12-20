@@ -1,4 +1,6 @@
 import './app.js';
+import { registerSw } from './install.js';
+registerSw();
 import './views/login.js';
 import './views/join.js';
 import './views/home.js';

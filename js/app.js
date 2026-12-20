@@ -9,6 +9,7 @@ export const root = () => $('#app');
 let cleanup = null;
 export function onLeave(fn) { const prev = cleanup; cleanup = () => { try { prev && prev(); } catch {} try { fn(); } catch {} }; }
 
+import { installBlock } from './install.js';
 export async function render() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   if (!state.ready) return;

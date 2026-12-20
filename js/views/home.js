@@ -2,6 +2,7 @@ import { el, icon, sheet, toast, promptSheet, confirmSheet, randomToken, fmtDate
 import { F, db, dref, col, ts, me, getAllDocs } from '../fb.js';
 import { route, go, accountMenu } from '../app.js';
 import { closeReview } from '../store.js';
+import { installBlock } from '../install.js';
 import { APP_NAME } from '../config.js';
 
 route('/', async (app) => {
@@ -11,6 +12,7 @@ route('/', async (app) => {
   const page = el('div', { class: 'page' });
   const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), accountMenu());
   app.append(head, page);
+  const ib = installBlock(); if (ib) page.prepend(ib);
   if (u.pendingAdmin) page.append(el('div', { class: 'note warn' },
     el('p', { text: 'Tu correo es de administración, pero falta confirmarlo para activar los permisos. Toca tu inicial arriba para reenviar el correo.' })));
   if (u.admin) await adminHome(page); else await memberHome(page, u);
