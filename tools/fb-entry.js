@@ -1,7 +1,7 @@
 export { initializeApp } from 'firebase/app';
 export {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendEmailVerification, sendPasswordResetEmail, signInAnonymously, signOut, updateProfile,
+  sendEmailVerification, sendPasswordResetEmail, signInAnonymously, GoogleAuthProvider, signInWithPopup, signOut, updateProfile,
   connectAuthEmulator, GoogleAuthProvider, signInWithPopup, reload
 } from 'firebase/auth';
 export {

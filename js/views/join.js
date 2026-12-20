@@ -31,6 +31,6 @@ route('/unirse/:rid/:token', async (app, rid, token) => {
     el('div', { class: 'brand' }, el('div', { class: 'logo', text: 'M' }), el('h1', { text: 'Te invitaron a revisar maquetas' }),
       el('p', { class: 'muted', text: 'Verás las pantallas, podrás marcarlas con trazos y escribir tus propuestas de cambio. No necesitas cuenta de Claude.' })),
     el('div', { class: 'card stack' }, el('label', { class: 'label', text: '¿Cómo te llamas?' }), name, msg, b1,
-      !u ? el('p', { class: 'muted small center' }, '¿Prefieres usar una cuenta? ', el('a', { href: '#/entrar?next=' + encodeURIComponent(location.hash), text: 'Entra o crea una' })) : null),
+      !u ? el('p', { class: 'muted small center' }, '¿Prefieres usar tu cuenta? ', el('a', { href: '#/entrar?next=' + encodeURIComponent(location.hash), text: 'Entra con Google' })) : null),
     el('p', { class: 'muted small center', text: APP_NAME + ' usa estadísticas de uso anónimas para mejorar. Tus propuestas solo las ve el equipo de la revisión.' })));
 });

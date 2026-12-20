@@ -8,7 +8,7 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 
 ## Qué hace
 
-- **Entrar**: con correo y contraseña, o **con un enlace de la revisión y solo el nombre** (no se necesita cuenta de Claude ni de nada).
+- **Entrar**: con **Google**, o **con un enlace de la revisión y solo el nombre** (no se necesita cuenta de Claude ni de nada).
 - **Maquetas** por sección, con buscador, filtros y etiqueta «Cambió» cuando una versión nueva trae una imagen distinta.
 - **Proponer cambios** sobre cada maqueta: pin numerado, lápiz, resaltador, borrador (4 colores), ampliar, y un texto con tipo (Cambiar, Quitar, Agregar, Pregunta).
 - **Votos** (de acuerdo / no) y **respuestas** en cada propuesta.
@@ -20,11 +20,11 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 
 ## Puesta en marcha (una sola vez)
 
-1. **Firebase → Authentication → Método de acceso**: activar **Correo electrónico/contraseña** y **Anónimo** (el anónimo es el de «entrar solo con tu nombre»).
+1. **Firebase → Authentication → Método de acceso**: activar **Google** y **Anónimo** (el anónimo es el de «entrar solo con tu nombre»). Correo/contraseña no se usa (solo en las pruebas con emulador).
 2. **Firebase → Authentication → Configuración → Dominios autorizados**: `versoconverso.github.io`.
 3. **Firebase → Firestore Database → Reglas**: pegar el contenido de `firestore.rules` y **Publicar**.
 4. **GitHub → Settings → Pages**: Source = rama `main`, carpeta `/ (root)`.
-5. Las dos cuentas de administración se crean desde la propia página («Crear cuenta») con su correo; llega un correo de confirmación y hay que tocar el enlace. **Sin confirmar el correo no hay permisos de administración** (así nadie puede hacerse pasar por ellas).
+5. Las cuentas de administración entran con su cuenta de Google (correo ya verificado por Google). Las reglas exigen correo verificado, así nadie puede hacerse pasar por ellas.
 
 Para agregar o quitar administradores: editar la lista en `firestore.rules` (seguridad) y en `js/config.js` (solo muestra u oculta botones) y volver a publicar las reglas.
 

@@ -1,65 +1,47 @@
 import { el, toast, icon } from '../util.js';
-import { auth, F, db, dref, ts, track } from '../fb.js';
+import { auth, F, db, dref, ts, track, useEmu } from '../fb.js';
 import { route, go } from '../app.js';
-import { ADMIN_EMAILS, APP_NAME } from '../config.js';
+import { APP_NAME } from '../config.js';
 
 export function nextParam() { const m = location.hash.match(/[?&]next=([^&]+)/); return m ? decodeURIComponent(m[1]) : '#/'; }
-const ERR = {
-  'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/wrong-password': 'Correo o contraseña incorrectos.',
-  'auth/user-not-found': 'Correo o contraseña incorrectos.', 'auth/email-already-in-use': 'Ya hay una cuenta con ese correo. Prueba entrar.',
-  'auth/weak-password': 'La contraseña es muy corta. Usa al menos 6 caracteres.', 'auth/invalid-email': 'Ese correo no parece correcto.',
-  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.', 'auth/network-request-failed': 'No hay conexión. Revisa tu internet.',
-  'auth/operation-not-allowed': 'Este tipo de acceso aún no está activado.'
-};
-export const errText = (e) => ERR[e?.code] || 'No se pudo. Intenta de nuevo.';
 
 export async function saveProfile(user, name) {
   await F.setDoc(dref('users', user.uid), { name, email: user.email || '', updatedAt: ts() });
 }
 
 route('/entrar', async (app) => {
-  let mode = 'in';
   const next = nextParam();
-  const form = el('form', { class: 'card stack', novalidate: true });
-  const draw = () => {
-    form.replaceChildren();
-    const email = el('input', { class: 'field', type: 'email', autocomplete: 'email', placeholder: 'Correo', required: true });
-    const pass = el('input', { class: 'field', type: 'password', autocomplete: mode === 'in' ? 'current-password' : 'new-password', placeholder: 'Contraseña', required: true });
-    const name = el('input', { class: 'field', type: 'text', autocomplete: 'name', placeholder: 'Tu nombre', maxLength: 60 });
-    const msg = el('p', { class: 'error', role: 'alert' });
-    const btn = el('button', { class: 'btn primary block', type: 'submit', text: mode === 'in' ? 'Entrar' : 'Crear cuenta' });
-    form.append(
-      el('div', { class: 'seg' },
-        el('button', { type: 'button', class: mode === 'in' ? 'on' : '', text: 'Entrar', on: { click: () => { mode = 'in'; draw(); } } }),
-        el('button', { type: 'button', class: mode === 'up' ? 'on' : '', text: 'Crear cuenta', on: { click: () => { mode = 'up'; draw(); } } })),
-      mode === 'up' ? name : null, email, pass, msg, btn,
-      mode === 'in' ? el('button', { type: 'button', class: 'link', text: 'Olvidé mi contraseña', on: { click: async () => {
-        if (!email.value.trim()) { msg.textContent = 'Escribe tu correo arriba y vuelve a tocar.'; return; }
-        try { await F.sendPasswordResetEmail(auth, email.value.trim()); toast('Te enviamos un correo para cambiar la contraseña.'); } catch (e) { msg.textContent = errText(e); }
-      } } }) : null);
-    form.onsubmit = async (ev) => {
-      ev.preventDefault(); msg.textContent = '';
-      if (!email.value.trim() || !pass.value) { msg.textContent = 'Escribe tu correo y tu contraseña.'; return; }
-      if (mode === 'up' && !name.value.trim()) { msg.textContent = 'Escribe tu nombre para que los demás sepan quién propone.'; return; }
-      btn.disabled = true;
-      try {
-        if (mode === 'in') { await F.signInWithEmailAndPassword(auth, email.value.trim(), pass.value); track('login'); }
-        else {
-          const c = await F.createUserWithEmailAndPassword(auth, email.value.trim(), pass.value);
-          await F.updateProfile(c.user, { displayName: name.value.trim() });
-          await saveProfile(c.user, name.value.trim());
-          if (ADMIN_EMAILS.includes(c.user.email.toLowerCase())) { try { await F.sendEmailVerification(c.user); toast('Te enviamos un correo para confirmar tu cuenta de administración.'); } catch {} }
-          track('sign_up');
-        }
-        go(next);
-      } catch (e) { msg.textContent = errText(e); btn.disabled = false; }
-    };
-  };
-  draw();
+  const msg = el('p', { class: 'error', role: 'alert' });
+  const btn = el('button', { class: 'btn primary block', type: 'button', text: 'Entrar con Google', on: { click: async () => {
+    msg.textContent = ''; btn.disabled = true;
+    try {
+      const provider = new F.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+      const c = await F.signInWithPopup(auth, provider);
+      await saveProfile(c.user, c.user.displayName || (c.user.email || '').split('@')[0]);
+      track('login_google'); go(next);
+    } catch (e) {
+      console.error(e);
+      msg.textContent = e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? '' :
+        e.code === 'auth/operation-not-allowed' ? 'Falta activar Google en Firebase (Authentication → Google).' :
+        e.code === 'auth/unauthorized-domain' ? 'Este dominio no está autorizado en Firebase.' :
+        e.code === 'auth/network-request-failed' ? 'No hay conexión. Revisa tu internet.' : 'No se pudo entrar. Intenta de nuevo.';
+      btn.disabled = false;
+    }
+  } } });
   app.append(el('div', { class: 'page narrow' },
     el('div', { class: 'brand' }, el('div', { class: 'logo', text: 'M' }), el('h1', { text: APP_NAME }),
       el('p', { class: 'muted', text: 'Revisa maquetas con tu equipo: marca, anota y propón cambios.' })),
-    form,
-    el('p', { class: 'muted small center', text: '¿Te invitaron con un enlace? Ábrelo desde tu mensaje; ahí puedes entrar solo con tu nombre.' }),
+    el('div', { class: 'card stack' }, btn, msg),
+    useEmu ? testForm(next) : null,
+    el('p', { class: 'muted small center', text: '¿Te invitaron con un enlace? Ábrelo desde tu mensaje; ahí entras solo con tu nombre.' }),
     el('p', { class: 'muted small center' }, el('a', { href: 'privacidad.html', text: 'Privacidad' }))));
 });
+
+// Solo en pruebas locales con el emulador (nunca aparece en el sitio publicado)
+function testForm(next) {
+  const email = el('input', { class: 'field', type: 'email', placeholder: 'Correo (prueba)' });
+  const pass = el('input', { class: 'field', type: 'password', placeholder: 'Contraseña (prueba)' });
+  const f = el('form', { class: 'card stack' }, email, pass, el('button', { class: 'btn ghost', type: 'submit', text: 'Entrar (emulador)' }));
+  f.onsubmit = async (e) => { e.preventDefault(); await F.signInWithEmailAndPassword(auth, email.value, pass.value); go(next); };
+  return f;
+}
