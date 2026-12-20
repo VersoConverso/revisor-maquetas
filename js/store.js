@@ -1,11 +1,11 @@
 // Datos de la revisión abierta: revisión, maquetas y notas en vivo; imágenes bajo demanda.
 import { F, db, dref, col, ts, me, track } from './fb.js';
 
-export const store = { rid: null, review: null, screens: [], notes: [], shots: new Map(), subs: [], fns: new Set() };
+export const store = { rid: null, myName: '', review: null, screens: [], notes: [], shots: new Map(), subs: [], fns: new Set() };
 const emit = () => store.fns.forEach((f) => f());
 export function onChange(fn) { store.fns.add(fn); return () => store.fns.delete(fn); }
 
-export function closeReview() { store.subs.forEach((u) => u()); store.subs = []; store.rid = null; store.fns.clear(); }
+export function closeReview() { store.subs.forEach((u) => u()); store.subs = []; store.rid = null; store.review = null; store.myName = ''; store.fns.clear(); }
 
 export async function openReview(rid) {
   if (store.rid === rid && store.review) return store;
@@ -14,6 +14,9 @@ export async function openReview(rid) {
   const snap = await F.getDoc(dref('reviews', rid));
   if (!snap.exists()) throw new Error('not-found');
   store.review = { id: rid, ...snap.data() };
+  // Nombre con el que esta persona entró a la revisión (las reglas exigen firmar con él)
+  const u = me(); store.myName = u.name;
+  if (u && !u.admin) { const m = await F.getDoc(dref('reviews', rid, 'members', u.uid)).catch(() => null); if (m && m.exists()) store.myName = m.data().name; }
   await new Promise((resolve, reject) => {
     let n = 0; const done = () => { if (++n === 3) resolve(); };
     let first = [true, true, true];
@@ -51,7 +54,7 @@ export const score = (n) => Object.values(n.votes || {}).reduce((a, b) => a + b,
 export async function createNote(sid, { tipo, text, pin, strokes }) {
   const u = me(); const s = screenById(sid);
   const ref = await F.addDoc(col('reviews', store.rid, 'notes'), {
-    sid, code: s.code, uid: u.uid, authorName: u.name, tipo, text, pin: pin || null, strokes: strokes || '[]',
+    sid, code: s.code, uid: u.uid, authorName: store.myName || u.name, tipo, text, pin: pin || null, strokes: strokes || '[]',
     status: 'propuesto', votes: {}, rev: s.rev || 1, createdAt: ts(), updatedAt: ts()
   });
   track('note_create'); return ref.id;
@@ -66,5 +69,5 @@ export async function vote(note, v) {
 export const repliesRef = (nid) => col('reviews', store.rid, 'notes', nid, 'replies');
 export async function addReply(nid, text) {
   const u = me();
-  await F.addDoc(repliesRef(nid), { uid: u.uid, authorName: u.name, text, admin: u.admin, createdAt: ts() });
+  await F.addDoc(repliesRef(nid), { uid: u.uid, authorName: store.myName || u.name, text, admin: u.admin, createdAt: ts() });
 }

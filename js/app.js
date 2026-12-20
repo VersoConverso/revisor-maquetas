@@ -1,9 +1,10 @@
 import { el, $, clear, icon, toast } from './util.js';
-import { state, onAuth, me, auth, F } from './fb.js';
+import { state, onAuth, me, auth, F, pageView } from './fb.js';
 import { APP_NAME } from './config.js';
 
 const routes = [];
-export function route(pattern, loader) { routes.push({ re: new RegExp('^' + pattern.replace(/:[a-z]+/g, '([^/]+)') + '$'), load: loader }); }
+// kind = nombre de la pantalla para las estadísticas, sin ids ni enlaces (p. ej. /r/:rid/s/:sid → r/s)
+export function route(pattern, loader) { routes.push({ re: new RegExp('^' + pattern.replace(/:[a-z]+/g, '([^/]+)') + '$'), load: loader, kind: pattern.replace(/\/:[a-z]+/g, '').replace(/^\//, '') || 'inicio' }); }
 export const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
 export const root = () => $('#app');
 let cleanup = null;
@@ -19,6 +20,7 @@ export async function render() {
   document.title = APP_NAME;
   if (!r) { app.append(notFound()); return; }
   const args = path.match(r.re).slice(1).map(decodeURIComponent);
+  pageView(r.kind);
   try { await r.load(app, ...args); } catch (e) { console.error(e); app.append(errorBox(e)); }
 }
 export function notFound() { return el('div', { class: 'page narrow center' }, el('h1', { text: 'No encontré esa página' }), el('a', { class: 'btn primary', href: '#/', text: 'Ir al inicio' })); }

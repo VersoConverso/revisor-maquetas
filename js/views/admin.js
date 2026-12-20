@@ -58,7 +58,14 @@ export async function promptTab(body) {
 // ---------- Ajustes ----------
 export async function ajustes(body, rid) {
   const rv = store.review;
-  const link = () => location.origin + location.pathname + '#/unirse/' + rid + '/' + store.review.shareToken;
+  // La clave del enlace vive aparte (reviews/{rid}/secret/share), solo para administración.
+  // Si la revisión es de antes y la tenía dentro, se pasa a su lugar y se borra de la revisión.
+  const secRef = dref('reviews', rid, 'secret', 'share');
+  const sec = await F.getDoc(secRef);
+  let token = sec.exists() ? sec.data().token : (rv.shareToken || randomToken());
+  if (!sec.exists()) await F.setDoc(secRef, { token });
+  if (rv.shareToken) await F.updateDoc(dref('reviews', rid), { shareToken: F.deleteField() }).catch(() => {});
+  const link = () => location.origin + location.pathname + '#/unirse/' + rid + '/' + token;
   const sw = (label, hint, checked, fn) => el('label', { class: 'switch' }, el('span', {}, el('div', { class: 'strong', text: label }), el('div', { class: 'muted small', text: hint })),
     el('input', { type: 'checkbox', checked, on: { change: (e) => fn(e.target.checked) } }));
   const members = el('div', { class: 'list' });
@@ -72,7 +79,7 @@ export async function ajustes(body, rid) {
         navigator.share ? el('button', { class: 'btn ghost', on: { click: () => navigator.share({ title: 'Revisión: ' + rv.name, text: 'Te invito a revisar las maquetas de ' + rv.projectName, url: link() }).catch(() => {}) } }, icon('share', 18), 'Compartir') : null),
       sw('Enlace activo', 'Si lo apagas, nadie nuevo puede entrar.', rv.shareEnabled, (v) => F.updateDoc(dref('reviews', rid), { shareEnabled: v })),
       el('button', { class: 'link', text: 'Cambiar el enlace (el anterior deja de servir)', on: { click: async () => {
-        if (await confirmSheet({ title: '¿Cambiar el enlace?', text: 'Quienes ya entraron conservan su acceso. Los demás necesitarán el nuevo.', ok: 'Cambiar' })) { await F.updateDoc(dref('reviews', rid), { shareToken: randomToken() }); location.reload(); } } } })),
+        if (await confirmSheet({ title: '¿Cambiar el enlace?', text: 'Quienes ya entraron conservan su acceso; si quieres, quítalo abajo, en «Quién entró». Los demás necesitarán el nuevo.', ok: 'Cambiar' })) { await F.setDoc(secRef, { token: randomToken() }); location.reload(); } } } })),
     el('h2', { text: 'Revisión' }),
     el('div', { class: 'card stack' },
       sw('Cerrada (solo lectura)', 'Nadie puede proponer, votar ni responder.', !!rv.locked, (v) => F.updateDoc(dref('reviews', rid), { locked: v })),
@@ -98,7 +105,7 @@ async function deleteReview(rid) {
   const wipe = async (c) => { const ds = await F.getDocs(c); for (let i = 0; i < ds.docs.length; i += 400) { const b = F.writeBatch(db); ds.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); } return ds.docs; };
   try {
     for (const nn of store.notes) await wipe(col('reviews', rid, 'notes', nn.id, 'replies'));
-    for (const c of ['notes', 'screens', 'shots', 'hashes', 'members']) await wipe(col('reviews', rid, c));
+    for (const c of ['notes', 'screens', 'shots', 'hashes', 'members', 'secret']) await wipe(col('reviews', rid, c));
     await F.deleteDoc(dref('reviews', rid)); toast('Revisión eliminada'); go('#/'); location.reload();
   } catch (e) { console.error(e); toast('No se pudo borrar todo. Intenta de nuevo.', 'err'); }
 }

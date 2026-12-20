@@ -20,11 +20,13 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 
 ## Puesta en marcha (una sola vez)
 
-1. **Firebase → Authentication → Método de acceso**: activar **Google** y **Anónimo** (el anónimo es el de «entrar solo con tu nombre»). Correo/contraseña no se usa (solo en las pruebas con emulador).
+1. **Firebase → Authentication → Método de acceso**: activar **Google** y **Anónimo** (el anónimo es el de «entrar solo con tu nombre»). Correo/contraseña debe quedar **desactivado** (solo se usa en las pruebas con emulador).
 2. **Firebase → Authentication → Configuración → Dominios autorizados**: `versoconverso.github.io`.
 3. **Firebase → Firestore Database → Reglas**: pegar el contenido de `firestore.rules` y **Publicar**.
 4. **GitHub → Settings → Pages**: Source = rama `main`, carpeta `/ (root)`.
 5. Las cuentas de administración entran con su cuenta de Google (correo ya verificado por Google). Las reglas exigen correo verificado, así nadie puede hacerse pasar por ellas.
+
+Recomendado: en **Google Cloud → APIs y servicios → Credenciales**, limitar la clave de API del navegador a los sitios `https://versoconverso.github.io/*`, `https://revisor-maquetas.firebaseapp.com/*` y `http://localhost/*`.
 
 Para agregar o quitar administradores: editar la lista en `firestore.rules` (seguridad) y en `js/config.js` (solo muestra u oculta botones) y volver a publicar las reglas.
 
@@ -60,7 +62,8 @@ Las imágenes se llaman `L3 Lectura.png`, `E7_Estudio.jpg`… (código al inicio
 ```
 projects/{pid}                    administración
 reviews/{rid}                     administración y quien entró con el enlace
-  members/{uid}                   cada quien su registro (entra con el token del enlace)
+  secret/share                    clave del enlace para invitar (solo administración)
+  members/{uid}                   cada quien su registro (entra con la clave del enlace)
   screens/{código}                datos y miniatura de cada maqueta
   shots/{código}                  imagen completa (se pide una por una)
   hashes/{código}                 huella para detectar cambios (solo administración)
@@ -69,6 +72,11 @@ users/{uid}  joined/{rid}         perfil y revisiones a las que entró
 ```
 
 - Las reglas están en `firestore.rules`. Sin enlace no se ve nada. Quien propone solo edita lo suyo mientras no esté aprobado; los votos son de cada quien; el estado y la nota de administración son solo de administración.
+- La clave del enlace vive aparte de la revisión: quien ya entró no ve la clave nueva cuando se cambia el enlace.
+- Las propuestas y respuestas se firman con el nombre con que la persona entró a la revisión (las reglas lo comprueban); la administración firma con el suyo.
+- Pines, fechas y tamaños de cada campo se validan en las reglas; las fechas las pone el servidor.
+- En el mensaje para Claude, el texto de cada persona va entre «» y en un renglón, con un aviso de tratarlo solo como descripción del cambio.
+- Las estadísticas registran el tipo de pantalla (p. ej. `r/s`), nunca la dirección completa (que lleva la clave del enlace).
 - Todo texto se muestra con `textContent` (nunca `innerHTML`); hay política CSP en `index.html`.
 - La configuración de Firebase en `js/config.js` es pública por diseño.
 
@@ -77,7 +85,7 @@ users/{uid}  joined/{rid}         perfil y revisiones a las que entró
 ```
 cd tools && npm install            # solo para pruebas y para reconstruir js/vendor
 npx firebase emulators:start --only auth,firestore --project revisor-maquetas   # en la raíz, necesita Java 11+
-NODE_PATH=tools/node_modules node test/rules.test.cjs   # 86 pruebas de reglas
+NODE_PATH=tools/node_modules node test/rules.test.cjs   # 100 pruebas de reglas
 cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py
 ```
 

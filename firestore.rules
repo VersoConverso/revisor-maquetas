@@ -24,16 +24,35 @@ service cloud.firestore {
 
     function reviewOpen(rid) { return get(revPath(rid)).data.get('locked', false) == false; }
 
+    // El nombre que se muestra debe ser el mismo con el que la persona entró a la revisión
+    // (así nadie firma como otra persona). La administración puede usar el suyo.
+    function ownName(rid, n) {
+      return n is string && n.size() > 0 && n.size() <= 60
+        && (isAdmin() || n == get(/databases/$(database)/documents/reviews/$(rid)/members/$(request.auth.uid)).data.name);
+    }
+
+    function shortStr(v, max) { return v is string && v.size() <= max; }
+
+    // Pin: nada, o un punto {x, y} entre 0 y 1
+    function validPin(p) {
+      return p == null || (p is map && p.keys().hasOnly(['x', 'y']) && p.keys().hasAll(['x', 'y'])
+        && p.x is number && p.y is number && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1);
+    }
+
     // ---------- Perfil propio ----------
     match /users/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'email', 'updatedAt']);
+        && request.resource.data.keys().hasOnly(['name', 'email', 'updatedAt'])
+        && shortStr(request.resource.data.name, 60)
+        && request.resource.data.get('email', '') == request.auth.token.get('email', '');
       match /joined/{rid} {
         allow read, delete: if signedIn() && request.auth.uid == uid;
         allow create, update: if signedIn() && request.auth.uid == uid
           && isMember(rid)
-          && request.resource.data.keys().hasOnly(['name', 'projectName', 'joinedAt']);
+          && request.resource.data.keys().hasOnly(['name', 'projectName', 'joinedAt'])
+          && shortStr(request.resource.data.name, 120)
+          && shortStr(request.resource.data.get('projectName', ''), 120);
       }
     }
 
@@ -47,6 +66,12 @@ service cloud.firestore {
       allow read: if isAdmin() || isMember(rid);
       allow write: if isAdmin();
 
+      // Clave del enlace para invitar. Aparte de la revisión para que quien ya entró no pueda
+      // ver la clave nueva cuando la administración cambia el enlace.
+      match /secret/{doc} {
+        allow read, write: if isAdmin();
+      }
+
       // Personas que entraron con el enlace
       match /members/{uid} {
         allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
@@ -55,7 +80,7 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
           && get(revPath(rid)).data.get('shareEnabled', false) == true
-          && request.resource.data.token == get(revPath(rid)).data.shareToken;
+          && request.resource.data.token == get(/databases/$(database)/documents/reviews/$(rid)/secret/share).data.token;
         allow update: if signedIn() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && request.resource.data.name is string
@@ -94,11 +119,15 @@ service cloud.firestore {
           && request.resource.data.status == 'propuesto'
           && request.resource.data.sid is string && request.resource.data.sid.size() <= 80
           && request.resource.data.code is string && request.resource.data.code.size() <= 20
-          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 60
+          && ownName(rid, request.resource.data.authorName)
           && request.resource.data.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta']
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
           && request.resource.data.strokes is string && request.resource.data.strokes.size() <= 60000
-          && request.resource.data.votes.size() == 0
+          && request.resource.data.votes is map && request.resource.data.votes.size() == 0
+          && validPin(request.resource.data.pin)
+          && request.resource.data.rev is int
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
           && exists(/databases/$(database)/documents/reviews/$(rid)/screens/$(request.resource.data.sid));
 
         allow update: if
@@ -113,7 +142,9 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tipo', 'text', 'pin', 'strokes', 'updatedAt'])
             && request.resource.data.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta']
             && request.resource.data.text is string && request.resource.data.text.size() <= 2000
-            && request.resource.data.strokes is string && request.resource.data.strokes.size() <= 60000)
+            && request.resource.data.strokes is string && request.resource.data.strokes.size() <= 60000
+            && validPin(request.resource.data.pin)
+            && request.resource.data.updatedAt == request.time)
           // cualquier integrante vota; solo su propio voto
           || (isMember(rid) && reviewOpen(rid)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
@@ -131,10 +162,11 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly(['uid', 'authorName', 'text', 'admin', 'createdAt'])
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.admin == isAdmin()
-            && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 60
+            && ownName(rid, request.resource.data.authorName)
+            && request.resource.data.createdAt == request.time
             && request.resource.data.text is string
             && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
-          allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+          allow delete: if isAdmin() || (isMember(rid) && reviewOpen(rid) && resource.data.uid == request.auth.uid);
         }
       }
     }

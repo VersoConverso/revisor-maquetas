@@ -17,9 +17,20 @@ if (useEmu) {
 // Estadísticas de uso (Firebase Analytics), solo en el sitio publicado
 export let analytics = null;
 if (!local && location.protocol === 'https:') {
-  F.isSupported().then((ok) => { if (ok) analytics = F.getAnalytics(app); }).catch(() => {});
+  // Sin la vista automática: la dirección lleva el enlace secreto de la revisión (#/unirse/…/token).
+  // Cada pantalla se registra a mano, con su tipo y sin datos (ver pageView).
+  F.isSupported().then((ok) => {
+    if (!ok) return;
+    analytics = F.initializeAnalytics(app, { config: { send_page_view: false, page_location: location.origin + location.pathname } });
+    if (lastView) pageView(lastView);
+  }).catch(() => {});
 }
 export function track(name, params) { try { if (analytics) F.logEvent(analytics, name, params); } catch {} }
+let lastView = '';
+export function pageView(kind) {
+  lastView = kind;
+  track('page_view', { page_title: kind, page_location: location.origin + location.pathname + '#/' + kind });
+}
 
 // Estado de la sesión
 export const state = { user: null, ready: false, listeners: new Set() };

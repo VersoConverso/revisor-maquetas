@@ -72,8 +72,10 @@ function newReview(p) {
     b.append(el('h2', { text: 'Nueva revisión de ' + p.name }), el('p', { class: 'muted', text: 'Una revisión es una versión del diseño con sus maquetas.' }), name,
       el('div', { class: 'row end' }, el('button', { class: 'btn primary', text: 'Crear', on: { click: async () => {
         if (!name.value.trim()) return;
-        const ref = await F.addDoc(col('reviews'), { projectId: p.id, projectName: p.name, name: name.value.trim(), createdAt: ts(), createdBy: me().uid,
-          shareToken: randomToken(), shareEnabled: true, locked: false });
+        const ref = F.doc(col('reviews')); const b = F.writeBatch(db);
+        b.set(ref, { projectId: p.id, projectName: p.name, name: name.value.trim(), createdAt: ts(), createdBy: me().uid, shareEnabled: true, locked: false });
+        b.set(dref('reviews', ref.id, 'secret', 'share'), { token: randomToken() });
+        await b.commit();
         close(); go('#/r/' + ref.id); } } })));
   });
 }

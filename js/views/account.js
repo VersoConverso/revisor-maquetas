@@ -1,5 +1,5 @@
 import { el, sheet, toast, icon, confirmSheet } from '../util.js';
-import { auth, F, me, dref, db } from '../fb.js';
+import { auth, F, me, dref, db, col } from '../fb.js';
 import { go } from '../app.js';
 import { saveProfile } from './login.js';
 
@@ -20,6 +20,10 @@ export function openAccount() {
           close(); await F.signOut(auth); go('#/entrar'); } } }),
         el('button', { class: 'btn primary', text: 'Guardar', on: { click: async () => {
           const n = name.value.trim(); if (!n) return;
-          try { await F.updateProfile(auth.currentUser, { displayName: n }); await saveProfile(auth.currentUser, n); toast('Guardado'); close(); location.reload(); } catch { toast('No se pudo guardar.', 'err'); } } } })));
+          try { await F.updateProfile(auth.currentUser, { displayName: n }); await saveProfile(auth.currentUser, n);
+            // El mismo nombre en cada revisión donde entró con enlace (con él firma sus propuestas)
+            const js = await F.getDocs(col('users', u.uid, 'joined')).catch(() => null);
+            for (const d of js ? js.docs : []) await F.updateDoc(dref('reviews', d.id, 'members', u.uid), { name: n }).catch(() => {});
+            toast('Guardado'); close(); location.reload(); } catch { toast('No se pudo guardar.', 'err'); } } } })));
   });
 }
