@@ -8,7 +8,7 @@ route('/unirse/:rid/:token', async (app, rid, token) => {
   const name = el('input', { class: 'field', placeholder: 'Tu nombre', maxLength: 60, value: u && !u.anon ? u.name : '', autocomplete: 'name' });
   const msg = el('p', { class: 'error', role: 'alert' });
   const join = async (btn) => {
-    const n = name.value.trim(); msg.textContent = '';
+    const n = name.value.trim() || (u && !u.anon ? u.name : ''); msg.textContent = '';
     if (!n) { msg.textContent = 'Escribe tu nombre para que sepan quién propone.'; return; }
     btn.disabled = true;
     try {
@@ -31,6 +31,8 @@ route('/unirse/:rid/:token', async (app, rid, token) => {
     el('div', { class: 'brand' }, el('div', { class: 'logo', text: 'M' }), el('h1', { text: 'Te invitaron a revisar maquetas' }),
       el('p', { class: 'muted', text: 'Verás las pantallas, podrás marcarlas con trazos y escribir tus propuestas de cambio. No necesitas cuenta de Claude.' })),
     el('div', { class: 'card stack' }, el('label', { class: 'label', text: '¿Cómo te llamas?' }), name, msg, b1,
-      !u ? el('p', { class: 'muted small center' }, '¿Prefieres usar tu cuenta? ', el('a', { href: '#/entrar?next=' + encodeURIComponent(location.hash), text: 'Entra con Google' })) : null),
+      !u ? el('p', { class: 'muted small center' }, '¿Prefieres usar tu cuenta? ', el('a', { href: '#/entrar?next=' + encodeURIComponent(location.hash), text: 'Entra con Google' })) : null,
+      u && !u.anon ? el('p', { class: 'muted small center' }, 'Ya tienes sesión con tu cuenta de Google (' + (u.email || u.name) + '). ¿Otra persona? ',
+        el('button', { class: 'link', type: 'button', text: 'Cerrar sesión', on: { click: async () => { await F.signOut(auth); location.reload(); } } })) : null),
     el('p', { class: 'muted small center', text: APP_NAME + ' usa estadísticas de uso anónimas para mejorar. Tus propuestas solo las ve el equipo de la revisión.' })));
 });
