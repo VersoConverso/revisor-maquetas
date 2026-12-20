@@ -108,11 +108,11 @@ export function confirmSheet({ title, text, ok = 'Aceptar', danger = false }) {
     }, { onClose: () => { if (!done) res(false); } });
   });
 }
-export function promptSheet({ title, label, value = '', ok = 'Guardar', multiline = false, hint }) {
+export function promptSheet({ title, label, value = '', ok = 'Guardar', multiline = false, hint, rows = 4, maxLength = 1000 }) {
   return new Promise((res) => {
     let done = false;
     sheet((b, close) => {
-      const inp = el(multiline ? 'textarea' : 'input', { class: 'field', value, rows: 4, maxLength: 1000, placeholder: label || '' });
+      const inp = el(multiline ? 'textarea' : 'input', { class: 'field', value, rows, maxLength, placeholder: label || '' });
       const go = () => { done = true; close(); res(inp.value.trim()); };
       if (!multiline) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       b.append(el('h2', { text: title }), hint ? el('p', { class: 'muted', text: hint }) : null, inp,
@@ -124,6 +124,17 @@ export function promptSheet({ title, label, value = '', ok = 'Guardar', multilin
   });
 }
 
+// Texto con los códigos de maqueta (L3, E7…) convertidos en enlaces a esa maqueta, si existe en la revisión
+export function linkCodes(text, screens, rid) {
+  const by = new Map(screens.map((s) => [s.code, s])); const out = []; let last = 0;
+  for (const m of String(text).matchAll(/\b[A-Z]{1,3}\d{1,3}\b/g)) {
+    const s = by.get(m[0]); if (!s) continue;
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(el('a', { class: 'codelink', href: '#/r/' + rid + '/s/' + s.id, text: m[0], title: s.title })); last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
 export const esc2 = (s) => String(s ?? '');
 export function fmtDate(ts) {
   const d = ts?.toDate ? ts.toDate() : ts instanceof Date ? ts : null;

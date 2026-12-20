@@ -35,6 +35,8 @@ export function buildPrompt({ header, notes }) {
   for (const s of order) {
     const ns = bySid.get(s.id);
     L.push(`## ${s.code} · ${s.title}${s.section ? ' (' + s.section + ')' : ''}`);
+    if (s.opens) L.push(`Se abre: ${q(s.opens)}`);
+    if (s.source) L.push(`Pantalla de origen (en el archivo de maquetas): ${q(s.source)}`);
     if (ns.some((n) => n.pin || strokesOf(n).length)) L.push(`Imagen anotada: ${imageName(s.code)}`);
     ns.forEach((n, i) => {
       L.push(`${i + 1}. [${TIPOS[n.tipo] || 'Cambiar'}] ${n.text ? q(n.text) : '(sin texto; ver las marcas en la imagen)'}`);

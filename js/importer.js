@@ -44,17 +44,24 @@ function lines(items, vp) {
 }
 export function parseHeader(rows) {
   let code = '', title = '', section = '', i = rows.findIndex((r) => /^[A-Z]{1,3}\d{1,3}(\s|$|[·:\-–])/.test(r.text));
-  if (i < 0) return { code, title, section, headerBottom: 0, part: null };
+  if (i < 0) return { code, title, section, opens: '', source: '', next: '', headerBottom: 0, part: null };
   const m = rows[i].text.match(/^([A-Z]{1,3}\d{1,3})\s*(?:[·:\-–]\s*)?(.*)$/);
   code = m[1]; let rest = m[2];
   let k = i + 1; let bottom = rows[i].bottom;
   const take = () => { const r = rows[k++]; bottom = Math.max(bottom, r.bottom); return r.text; };
   if (!rest && k < rows.length) { const t = rows[k].text; if (t === t.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(t) && !/^SE ABRE/i.test(t)) section = take(); }
   if (!rest && k < rows.length && !/^Se abre/i.test(rows[k].text)) rest = take();
-  while (k < rows.length && rows[k].top < bottom + 30 && /^Se abre/i.test(rows[k].text)) { take(); while (k < rows.length && rows[k].top < bottom + 4 && rows[k].size < 12) take(); }
+  // «Se abre: …» y «Origen: …» (opcionales); las líneas que siguen, más chicas y pegadas, son continuación
+  const EXTRA = /^(Se abre|Origen|Sigue)\b/i; let opens = '', source = '', next = '';
+  while (k < rows.length && rows[k].top < bottom + 30 && EXTRA.test(rows[k].text)) {
+    const isSource = /^Origen/i.test(rows[k].text), isNext = /^Sigue/i.test(rows[k].text); let t = take();
+    while (k < rows.length && rows[k].top < bottom + 4 && rows[k].size < 12 && !EXTRA.test(rows[k].text)) t += ' ' + take();
+    t = t.replace(EXTRA, '').replace(/^\s*:\s*/, '').trim();
+    if (isSource) source = t.slice(0, 80); else if (isNext) next = t.slice(0, 500); else opens = t.slice(0, 300);
+  }
   title = rest; let part = null;
   const pm = title.match(/\s*\((\d+)\/(\d+)\)\s*$/); if (pm) { part = [+pm[1], +pm[2]]; title = title.replace(pm[0], '').trim(); }
-  return { code, title, section, headerBottom: bottom, part };
+  return { code, title, section, opens, source, next, headerBottom: bottom, part };
 }
 const mulM = (m, c) => [m[0] * c[0] + m[1] * c[2], m[0] * c[1] + m[1] * c[3], m[2] * c[0] + m[3] * c[2], m[2] * c[1] + m[3] * c[3], m[4] * c[0] + m[5] * c[2] + c[4], m[4] * c[1] + m[5] * c[3] + c[5]];
 // Rectángulo (en px del lienzo) de la imagen más grande de la página, o null
@@ -99,7 +106,7 @@ export async function readPdf(file, onProgress) {
       body.getContext('2d', { willReadFrequently: true }).drawImage(c, 0, top, c.width, c.height - top, 0, 0, c.width, c.height - top);
       body = trimBottom(body);
     }
-    const item = { code: info.code, title: info.title, section: info.section, canvas: body, page: p };
+    const item = { code: info.code, title: info.title, section: info.section, opens: info.opens, source: info.source, next: info.next, canvas: body, page: p };
     if (info.part) {
       if (!pending || pending.code !== info.code) pending = { ...item, parts: [] };
       pending.parts.push(item.canvas);
@@ -145,7 +152,9 @@ export async function commitRows(rid, rows, existing, onProgress) {
   for (const r of rows) {
     onProgress && onProgress(done, rows.length);
     const ex = by.get(r.code); const b = F.writeBatch(db);
-    const base = { code: r.code, title: r.title || r.code, section: r.section || '', thumb: r.thumb, w: r.w, h: r.h, updatedAt: ts() };
+    const base = { code: r.code, title: r.title || r.code, section: r.section || '', thumb: r.thumb, w: r.w, h: r.h, updatedAt: ts(),
+      // solo si el archivo los trae; si no, se conserva lo que ya había
+      ...(r.opens ? { opens: r.opens } : {}), ...(r.source ? { source: r.source } : {}), ...(r.next ? { next: r.next } : {}) };
     if (ex) { b.update(dref('reviews', rid, 'screens', ex.id), { ...base, rev: (ex.rev || 1) + 1, changed: r.status === 'cambiada', ...(r.status === 'cambiada' ? { changedAt: ts() } : {}) }); cambiadas++; }
     else { b.set(dref('reviews', rid, 'screens', r.code), { ...base, order: order++, rev: 1, changed: false, createdAt: ts() }); nuevas++; }
     b.set(dref('reviews', rid, 'shots', r.code), { img: r.url });

@@ -42,6 +42,7 @@ Se abre: toca el libro...   ← opcional, se ignora
 [ la maqueta como imagen, abajo ]
 ```
 
+- Líneas opcionales debajo del título: `Se abre: …` (qué tocar para llegar), `Sigue: …` (a dónde lleva; los códigos como L2 se vuelven enlaces) y `Origen: …` (nombre de la pantalla en tu archivo de maquetas; solo la ve la administración y va en el mensaje para Claude).
 - Si una maqueta se partió en varias páginas, el título termina en `(1/2)`, `(2/2)`… y se unen solas.
 - Se recorta exactamente la imagen; el encabezado no entra a la maqueta.
 - Páginas sin texto: se leen igual, pero hay que escribir el código a mano en la vista previa.
@@ -53,7 +54,7 @@ pip install reportlab pillow
 python3 tools/crear_pdf_maquetas.py CARPETA salida.pdf [--lista maquetas.csv]
 ```
 
-Las imágenes se llaman `L3 Lectura.png`, `E7_Estudio.jpg`… (código al inicio). `maquetas.csv` (opcional, UTF-8) con columnas `codigo,titulo,seccion,se_abre`.
+Las imágenes se llaman `L3 Lectura.png`, `E7_Estudio.jpg`… (código al inicio). `maquetas.csv` (opcional, UTF-8) con columnas `codigo,titulo,seccion,se_abre,sigue,origen`.
 
 **Imágenes sueltas**: se pueden subir directo (varias a la vez) con el código al inicio del nombre.
 

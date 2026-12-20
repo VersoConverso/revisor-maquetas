@@ -5,13 +5,15 @@ Uso:
   python3 tools/crear_pdf_maquetas.py CARPETA SALIDA.pdf [--lista maquetas.csv]
 
 CARPETA: imágenes (png/jpg/webp) con el código al inicio del nombre: «L3 Lectura.png», «E7_Estudio.jpg».
---lista (opcional): CSV con columnas  codigo,titulo,seccion,se_abre   (UTF-8). Lo que ponga ahí manda sobre el nombre del archivo.
+--lista (opcional): CSV con columnas  codigo,titulo,seccion,se_abre,sigue,origen   (UTF-8; sigue = a qué pantallas lleva, con sus códigos; origen = nombre de la pantalla en tu archivo de maquetas). Lo que ponga ahí manda sobre el nombre del archivo.
 
 Cada página queda así (todo el encabezado es TEXTO real, no imagen):
   L3                      ← código (letras y números, en verde y grande)
   LECTURA                 ← sección (mayúsculas, opcional)
   Lectura (primera vez)   ← título
-  Se abre: toca ...       ← opcional
+  Se abre: toca ...       ← opcional (el Revisor lo guarda y vuelve enlaces los códigos: «L2» lleva a L2)
+  Sigue: Cita = C1        ← opcional (a dónde lleva; los códigos son enlaces)
+  Origen: leyendo2        ← opcional (pantalla de origen; solo la ve la administración y va en el mensaje para Claude)
   [ la maqueta, a todo el ancho ]
 Requiere:  pip install reportlab pillow
 """
@@ -73,11 +75,13 @@ def main():
         m = re.match(r'^([A-Za-z]{1,3}\d{1,3})(?:[\s_\-.]+(.*))?\.\w+$', f)
         code = m.group(1).upper(); title = (m.group(2) or '').replace('_', ' ').strip()
         r = meta.get(code, {}); title = limpio(r.get('titulo') or title or code)
-        section = limpio(r.get('seccion') or '').upper(); abre = limpio(r.get('se_abre') or '')
+        section = limpio(r.get('seccion') or '').upper(); abre = limpio(r.get('se_abre') or ''); origen = limpio(r.get('origen') or ''); sigue = limpio(r.get('sigue') or '')
         im = Image.open(os.path.join(carpeta, f)).convert('RGB')
         ih = IW * im.height / im.width
         lines_title = wrap(title, 'Helvetica-Bold', 14, IW)
         lines_abre = wrap('Se abre: ' + abre, 'Helvetica', 9.5, IW) if abre else []
+        if sigue: lines_abre += wrap('Sigue: ' + sigue, 'Helvetica', 9.5, IW)
+        if origen: lines_abre += ['Origen: ' + origen]
         head = 14 + 26 + (12 if section else 0) + 18 * len(lines_title) + 13 * len(lines_abre) + 12
         H = head + ih + M
         c.setPageSize((W, H)); y = H - M

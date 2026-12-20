@@ -1,4 +1,4 @@
-import { el, icon, clear, toast, sheet, confirmSheet, loadImage } from '../util.js';
+import { el, icon, clear, toast, sheet, confirmSheet, loadImage, linkCodes } from '../util.js';
 import { me, F, dref, col, getAllDocs } from '../fb.js';
 import { route, go, topbar, onLeave, accountMenu } from '../app.js';
 import { store, openReview, onChange, getShot, notesOf, screenById, pinNumber, createNote, updateNote, isLocked } from '../store.js';
@@ -44,7 +44,12 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const stage = el('div', { class: 'stage' }, stageIn);
   const notesBox = el('div', { class: 'stack' });
   const toolbar = el('div', { class: 'toolbar' });
-  const layout = el('div', { class: 'viewer' }, el('div', {}, stage), el('div', { class: 'side stack' }, el('h2', { text: 'Propuestas', style: 'margin-top:0' }), notesBox));
+  const layout = el('div', { class: 'viewer' }, el('div', {}, stage), el('div', { class: 'side stack' },
+    s.opens || s.next || (u.admin && s.source) ? el('div', { class: 'note' },
+      s.opens ? el('p', { class: 'small' }, el('strong', { text: 'Se abre: ' }), ...linkCodes(s.opens, store.screens, rid)) : null,
+      s.next ? el('p', { class: 'small' }, el('strong', { text: 'Qué sigue: ' }), ...linkCodes(s.next, store.screens, rid)) : null,
+      u.admin && s.source ? el('p', { class: 'small muted' }, 'Origen: ', el('code', { text: s.source })) : null) : null,
+    el('h2', { text: 'Propuestas', style: 'margin-top:0' }), notesBox));
   app.append(el('div', { class: 'page wide', style: 'padding-bottom:16px' }, layout), toolbar);
 
   const shot = await getShot(sid);

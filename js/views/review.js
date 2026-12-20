@@ -1,5 +1,5 @@
-import { el, icon, clear, toast } from '../util.js';
-import { me, F } from '../fb.js';
+import { el, icon, clear, toast, promptSheet } from '../util.js';
+import { me, F, dref } from '../fb.js';
 import { route, go, topbar, onLeave, accountMenu } from '../app.js';
 import { store, openReview, onChange, closeReview, getShot, notesOf } from '../store.js';
 import { noteCard } from '../notecard.js';
@@ -38,11 +38,27 @@ route('/r/:rid', async (app, rid) => {
 });
 const badge = (n) => n ? el('span', { class: 'badge', text: n }) : null;
 
+// Maquetas que aún no se han hecho: texto libre, una por renglón; lo edita la administración
+function faltan() {
+  const u = me(); const list = store.review.faltan || [];
+  if (!list.length && !u.admin) return null;
+  const edit = async () => {
+    const t = await promptSheet({ title: 'Maquetas que faltan', label: 'Una por renglón', value: list.join('\n'), multiline: true, rows: 12, maxLength: 6000, ok: 'Guardar',
+      hint: 'Escribe una por renglón. Cuando subas la maqueta, bórrala de aquí.' });
+    if (t == null) return;
+    const items = t.split('\n').map((x) => x.replace(/^[\s·•*-]+/, '').trim().slice(0, 100)).filter(Boolean).slice(0, 60);
+    try { await F.updateDoc(dref('reviews', store.rid), { faltan: items }); } catch { toast('No se pudo guardar.', 'err'); }
+  };
+  return el('details', { class: 'card faltan' }, el('summary', { class: 'strong', text: list.length ? 'Faltan ' + list.length + (list.length === 1 ? ' maqueta' : ' maquetas') : 'Maquetas que faltan' }),
+    list.length ? el('ul', { class: 'small' }, ...list.map((x) => el('li', { text: x }))) : el('p', { class: 'muted small', text: 'No hay nada pendiente.' }),
+    u.admin ? el('button', { class: 'btn ghost sm', text: 'Editar la lista', on: { click: edit } }) : null);
+}
+
 function maquetas(body, st) {
   const u = me();
   if (!store.screens.length) {
     body.append(el('div', { class: 'empty' }, icon('grid', 28), el('p', { text: 'Todavía no hay maquetas en esta revisión.' }),
-      u.admin ? el('a', { class: 'btn primary', href: '#/r/' + store.rid + '/importar', text: 'Cargar maquetas' }) : el('p', { class: 'muted', text: 'Pronto las verás aquí.' })));
+      u.admin ? el('a', { class: 'btn primary', href: '#/r/' + store.rid + '/importar', text: 'Cargar maquetas' }) : el('p', { class: 'muted', text: 'Pronto las verás aquí.' })), faltan());
     return;
   }
   const search = el('div', { class: 'search' }, icon('search', 20), el('input', { class: 'field', type: 'search', placeholder: 'Buscar por código o título', value: st.text, 'aria-label': 'Buscar' }));
@@ -69,7 +85,7 @@ function maquetas(body, st) {
     }
   };
   search.querySelector('input').addEventListener('input', (e) => { st.text = e.target.value; draw(); });
-  body.append(search, chips, grid); draw();
+  body.append(search, chips, grid, faltan()); draw();
 }
 
 function cambios(body, st, u) {
