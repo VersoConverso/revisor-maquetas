@@ -15,7 +15,7 @@ Cada página queda así (todo el encabezado es TEXTO real, no imagen):
   [ la maqueta, a todo el ancho ]
 Requiere:  pip install reportlab pillow
 """
-import csv, os, re, sys
+import csv, io, os, re, sys
 from PIL import Image
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
@@ -32,6 +32,17 @@ def wrap(text, font, size, width):
         if stringWidth(t, font, size) > width and cur: out.append(cur); cur = w
         else: cur = t
     return out + ([cur] if cur else [])
+
+# Helvetica del PDF solo trae letras latinas: cambia lo que no cabe (flechas, símbolos) para que el texto se lea igual
+CAMBIOS = {'→': '>', '←': '<', '⌄': '', '⋮': 'tres puntos', '✓': 'palomita', '×': 'x', '…': '...', '—': '-', '–': '-'}
+def limpio(t):
+    for a, b in CAMBIOS.items(): t = t.replace(a, b)
+    return ''.join(ch for ch in t if ch.encode('cp1252', 'ignore')).replace('  ', ' ').strip()
+
+def jpeg(im, ancho=780):
+    # JPEG a 780 px de ancho (lo que guarda el Revisor): el PDF pesa poco y se ve igual
+    if im.width > ancho: im = im.resize((ancho, round(im.height * ancho / im.width)), Image.LANCZOS)
+    b = io.BytesIO(); im.save(b, 'JPEG', quality=88); b.seek(0); return ImageReader(b)
 
 def leer_lista(ruta):
     d = {}
@@ -52,14 +63,17 @@ def main():
     def clave(f):
         m = re.match(r'^([A-Za-z]+)(\d+)', f); return (m.group(1).upper(), int(m.group(2)))
     files.sort(key=clave)
+    if meta:  # con lista, el orden de la lista (así quedan por secciones)
+        pos = {k: i for i, k in enumerate(meta)}
+        files.sort(key=lambda f: pos.get(re.match(r'^([A-Za-z]{1,3}\d{1,3})', f).group(1).upper(), 10**6))
     if not files: print('No encontré imágenes con código al inicio del nombre.'); sys.exit(1)
     c = canvas.Canvas(salida)
     c.setTitle('Maquetas'); c.setAuthor('')
     for f in files:
         m = re.match(r'^([A-Za-z]{1,3}\d{1,3})(?:[\s_\-.]+(.*))?\.\w+$', f)
         code = m.group(1).upper(); title = (m.group(2) or '').replace('_', ' ').strip()
-        r = meta.get(code, {}); title = r.get('titulo') or title or code
-        section = (r.get('seccion') or '').upper(); abre = r.get('se_abre') or ''
+        r = meta.get(code, {}); title = limpio(r.get('titulo') or title or code)
+        section = limpio(r.get('seccion') or '').upper(); abre = limpio(r.get('se_abre') or '')
         im = Image.open(os.path.join(carpeta, f)).convert('RGB')
         ih = IW * im.height / im.width
         lines_title = wrap(title, 'Helvetica-Bold', 14, IW)
@@ -74,7 +88,7 @@ def main():
         c.setFont('Helvetica', 9.5); c.setFillColor(GREY)
         for t in lines_abre: y -= 13; c.drawString(M, y, t)
         y -= 14
-        c.drawImage(ImageReader(im), M, y - ih, IW, ih)
+        c.drawImage(jpeg(im), M, y - ih, IW, ih)
         c.showPage()
         print(code, '·', title)
     c.save(); print('Listo:', salida, '(' + str(len(files)) + ' páginas)')

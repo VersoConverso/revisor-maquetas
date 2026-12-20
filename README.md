@@ -57,6 +57,15 @@ Las imágenes se llaman `L3 Lectura.png`, `E7_Estudio.jpg`… (código al inicio
 
 **Imágenes sueltas**: se pueden subir directo (varias a la vez) con el código al inicio del nombre.
 
+### Lineamientos para que todo entre solo
+
+1. **Una maqueta por página**, captura de la pantalla a 390 px de ancho y escala 2 (sale de 780 px, el ancho que guarda el Revisor). Las pantallas largas pueden ir completas en una sola página; si pasan de unos 4000 px de alto, mejor partirlas con `(1/2)`, `(2/2)`.
+2. **El código es la identidad de la maqueta.** Entre versiones, la misma pantalla conserva su código: así el Revisor la compara y la marca «Cambió» o «Igual», y las propuestas viejas siguen pegadas a ella. No renumerar: una pantalla nueva toma el siguiente número de su sección; una que se quita deja su código sin usar.
+3. **Letra de sección fija** (G guía, L lectura, C citas, E estudio…), y la misma sección escrita igual en todas las páginas.
+4. **Títulos cortos y en palabras**: sin símbolos como ⋮ o →; el generador los cambia por texto.
+5. **«Se abre»**: una línea con qué tocar para llegar a esa pantalla.
+6. Para generar: carpeta con `CÓDIGO.png` + `maquetas.csv` en el orden deseado; el PDF sale en el orden de la lista.
+
 ## Datos y seguridad (resumen)
 
 ```
