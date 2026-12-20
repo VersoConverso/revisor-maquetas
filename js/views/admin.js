@@ -72,7 +72,7 @@ export async function ajustes(body, rid) {
   body.append(
     el('h2', { text: 'Invitar con un enlace', style: 'margin-top:0' }),
     el('div', { class: 'card stack' },
-      el('p', { class: 'muted small', text: 'Quien tenga el enlace puede ver las maquetas y proponer cambios, aunque no tenga cuenta. Entra solo con su nombre.' }),
+      el('p', { class: 'muted small', text: 'Quien tenga el enlace puede ver las maquetas y proponer cambios entrando con su cuenta de Google (no necesita cuenta de Claude).' }),
       el('input', { class: 'field', readOnly: true, value: link(), 'aria-label': 'Enlace de la revisión', on: { focus: (e) => e.target.select() } }),
       el('div', { class: 'row' },
         el('button', { class: 'btn primary', on: { click: async () => toast((await copyText(link())) ? 'Enlace copiado' : 'No se pudo copiar') } }, icon('copy', 18), 'Copiar enlace'),

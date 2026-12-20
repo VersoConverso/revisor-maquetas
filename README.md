@@ -8,7 +8,7 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 
 ## Qué hace
 
-- **Entrar**: con **Google**, o **con un enlace de la revisión y solo el nombre** (no se necesita cuenta de Claude ni de nada).
+- **Entrar**: solo con **Google**, también quien recibe un enlace de invitación (no se necesita cuenta de Claude).
 - **Maquetas** por sección, con buscador, filtros y etiqueta «Cambió» cuando una versión nueva trae una imagen distinta.
 - **Proponer cambios** sobre cada maqueta: pin numerado, lápiz, resaltador, borrador (4 colores), ampliar, y un texto con tipo (Cambiar, Quitar, Agregar, Pregunta).
 - **Votos** (de acuerdo / no) y **respuestas** en cada propuesta.
@@ -20,7 +20,7 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 
 ## Puesta en marcha (una sola vez)
 
-1. **Firebase → Authentication → Método de acceso**: activar **Google** y **Anónimo** (el anónimo es el de «entrar solo con tu nombre»). Correo/contraseña debe quedar **desactivado** (solo se usa en las pruebas con emulador).
+1. **Firebase → Authentication → Método de acceso**: activar **Google**. **Anónimo** y **Correo/contraseña** deben quedar **desactivados** (solo se usan en las pruebas con emulador).
 2. **Firebase → Authentication → Configuración → Dominios autorizados**: `versoconverso.github.io`.
 3. **Firebase → Firestore Database → Reglas**: pegar el contenido de `firestore.rules` y **Publicar**.
 4. **GitHub → Settings → Pages**: Source = rama `main`, carpeta `/ (root)`.

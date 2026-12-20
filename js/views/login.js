@@ -33,7 +33,7 @@ route('/entrar', async (app) => {
       el('p', { class: 'muted', text: 'Revisa maquetas con tu equipo: marca, anota y propón cambios.' })),
     el('div', { class: 'card stack' }, btn, msg),
     useEmu ? testForm(next) : null,
-    el('p', { class: 'muted small center', text: '¿Te invitaron con un enlace? Ábrelo desde tu mensaje; ahí entras solo con tu nombre.' }),
+    el('p', { class: 'muted small center', text: '¿Te invitaron con un enlace? Ábrelo desde tu mensaje; ahí entras con tu cuenta de Google.' }),
     el('p', { class: 'muted small center' }, el('a', { href: 'privacidad.html', text: 'Privacidad' }))));
 });
 
