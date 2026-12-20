@@ -1,0 +1,90 @@
+import { el, icon, clear, toast } from '../util.js';
+import { me, F } from '../fb.js';
+import { route, go, topbar, onLeave, accountMenu } from '../app.js';
+import { store, openReview, onChange, closeReview, getShot, notesOf } from '../store.js';
+import { noteCard } from '../notecard.js';
+import { ESTADOS } from '../config.js';
+
+const TABS = [['maquetas', 'Maquetas'], ['cambios', 'Propuestas'], ['revisar', 'Revisar', 'admin'], ['prompt', 'Mensaje para Claude', 'admin'], ['ajustes', 'Ajustes', 'admin']];
+
+route('/r/:rid', async (app, rid) => {
+  const u = me(); if (!u) { go('#/entrar?next=' + encodeURIComponent(location.hash)); return; }
+  await openReview(rid);
+  const rv = store.review;
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  let tab = q.get('t') || sessionStorage.getItem('tab:' + rid) || 'maquetas';
+  if (!TABS.find((t) => t[0] === tab && (t[2] !== 'admin' || u.admin))) tab = 'maquetas';
+  const head = topbar({ title: rv.name, sub: rv.projectName + (rv.locked ? ' · cerrada, solo lectura' : ''), back: '#/', actions: [accountMenu()] });
+  const tabs = el('nav', { class: 'tabs', role: 'tablist' });
+  const body = el('div', { class: 'page' + (tab === 'maquetas' ? ' wide' : '') });
+  app.append(head, tabs, body);
+  const state = { filter: 'todas', text: '', who: 'todas', st: 'todas' };
+
+  async function paint() {
+    clear(tabs).append(...TABS.filter((t) => t[2] !== 'admin' || u.admin).map(([k, label]) => el('button', { class: 'tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': tab === k, on: { click: () => { tab = k; sessionStorage.setItem('tab:' + rid, k); paint(); } } },
+      label, k === 'revisar' && u.admin ? badge(store.notes.filter((n) => n.status === 'propuesto').length) : k === 'cambios' ? badge(store.notes.length) : null)));
+    body.className = 'page' + (tab === 'maquetas' ? ' wide' : '');
+    clear(body);
+    if (tab === 'maquetas') maquetas(body, state);
+    else if (tab === 'cambios') cambios(body, state, u);
+    else {
+      const m = await import('./admin.js');
+      if (tab === 'revisar') m.revisar(body, state); else if (tab === 'prompt') await m.promptTab(body); else await m.ajustes(body, rid);
+    }
+  }
+  const off = onChange(() => { if (['maquetas', 'cambios', 'revisar'].includes(tab)) paint(); });
+  onLeave(() => { off(); });
+  await paint();
+});
+const badge = (n) => n ? el('span', { class: 'badge', text: n }) : null;
+
+function maquetas(body, st) {
+  const u = me();
+  if (!store.screens.length) {
+    body.append(el('div', { class: 'empty' }, icon('grid', 28), el('p', { text: 'Todavía no hay maquetas en esta revisión.' }),
+      u.admin ? el('a', { class: 'btn primary', href: '#/r/' + store.rid + '/importar', text: 'Cargar maquetas' }) : el('p', { class: 'muted', text: 'Pronto las verás aquí.' })));
+    return;
+  }
+  const search = el('div', { class: 'search' }, icon('search', 20), el('input', { class: 'field', type: 'search', placeholder: 'Buscar por código o título', value: st.text, 'aria-label': 'Buscar' }));
+  const chips = el('div', { class: 'chips' });
+  const grid = el('div');
+  const F_ = [['todas', 'Todas'], ['cambio', 'Cambiaron'], ['con', 'Con propuestas'], ['sin', 'Sin propuestas']];
+  const draw = () => {
+    clear(chips).append(...F_.map(([k, l]) => el('button', { class: 'chip' + (st.filter === k ? ' on' : ''), text: l, on: { click: () => { st.filter = k; draw(); } } })));
+    const t = st.text.toLowerCase();
+    let list = store.screens.filter((s) => !t || s.code.toLowerCase().includes(t) || (s.title || '').toLowerCase().includes(t));
+    const cnt = (s) => notesOf(s.id).length;
+    if (st.filter === 'cambio') list = list.filter((s) => s.changed);
+    if (st.filter === 'con') list = list.filter((s) => cnt(s) > 0);
+    if (st.filter === 'sin') list = list.filter((s) => cnt(s) === 0);
+    clear(grid);
+    if (!list.length) { grid.append(el('p', { class: 'muted center', text: 'No encontré maquetas con ese filtro.' })); return; }
+    let last = null, g = null;
+    for (const s of list) {
+      if (s.section !== last) { last = s.section; grid.append(el('div', { class: 'sec-title', text: s.section || 'Maquetas' })); g = el('div', { class: 'grid' }); grid.append(g); }
+      const n = cnt(s);
+      const th = el('div', { class: 'thumb' }); if (s.thumb) th.style.backgroundImage = 'url(' + s.thumb + ')';
+      g.append(el('a', { class: 'tile', href: '#/r/' + store.rid + '/s/' + s.id }, s.changed ? el('span', { class: 'tag', text: 'Cambió' }) : null, n ? el('span', { class: 'tag cnt', text: n }) : null, th,
+        el('div', { class: 'meta' }, el('div', { class: 'code', text: s.code }), el('div', { class: 'ttl', text: s.title }))));
+    }
+  };
+  search.querySelector('input').addEventListener('input', (e) => { st.text = e.target.value; draw(); });
+  body.append(search, chips, grid); draw();
+}
+
+function cambios(body, st, u) {
+  const mineBtn = [['todas', 'Todas'], ['mias', 'Mías']];
+  const chips = el('div', { class: 'chips' });
+  const list = el('div', { class: 'stack' });
+  const draw = () => {
+    clear(chips).append(...mineBtn.map(([k, l]) => el('button', { class: 'chip' + (st.who === k ? ' on' : ''), text: l, on: { click: () => { st.who = k; draw(); } } })),
+      ...[['todas', 'Todos los estados'], ...Object.entries(ESTADOS)].map(([k, l]) => el('button', { class: 'chip' + (st.st === k ? ' on' : ''), text: l, on: { click: () => { st.st = k; draw(); } } })));
+    let ns = [...store.notes].reverse();
+    if (st.who === 'mias') ns = ns.filter((n) => n.uid === u.uid);
+    if (st.st !== 'todas') ns = ns.filter((n) => n.status === st.st);
+    clear(list);
+    if (!ns.length) { list.append(el('div', { class: 'empty' }, icon('msg', 28), el('p', { text: store.notes.length ? 'No hay propuestas con ese filtro.' : 'Aún no hay propuestas.' }), el('p', { class: 'muted', text: 'Abre una maqueta y toca el pin o el lápiz para proponer un cambio.' }))); return; }
+    list.append(...ns.map((n) => noteCard(n, { showScreen: true })));
+  };
+  body.append(chips, list); draw();
+}

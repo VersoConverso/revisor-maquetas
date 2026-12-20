@@ -1,0 +1,12 @@
+{
+  "name": "revisor-maquetas-tools",
+  "private": true,
+  "description": "Herramientas para reconstruir js/vendor y correr las pruebas. El sitio publicado no necesita nada de esto.",
+  "scripts": {
+    "vendor": "esbuild fb-entry.js --bundle --minify --format=esm --legal-comments=none --outfile=../js/vendor/firebase.js && cp node_modules/pdfjs-dist/build/pdf.min.mjs node_modules/pdfjs-dist/build/pdf.worker.min.mjs ../js/vendor/",
+    "emuladores": "cd .. && firebase emulators:start --only auth,firestore --project revisor-maquetas",
+    "reglas": "cd .. && NODE_PATH=tools/node_modules node test/rules.test.cjs"
+  },
+  "dependencies": { "firebase": "^13.5.1", "pdfjs-dist": "^6.5.438" },
+  "devDependencies": { "esbuild": "*", "firebase-tools": "13.35.1", "@firebase/rules-unit-testing": "*" }
+}

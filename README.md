@@ -1,0 +1,88 @@
+# Revisor de maquetas
+
+Herramienta para que varias personas revisen maquetas (pantallas diseñadas) de una app: marcan sobre la imagen, escriben qué cambiar y votan. Quien administra aprueba lo que sirve y la herramienta arma **un solo mensaje para Claude** con los cambios aprobados.
+
+Sirve para cualquier app y cualquier versión: cada app es un **proyecto** y cada versión del diseño, una **revisión**.
+
+Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · Datos: Firebase `revisor-maquetas` (plan gratis).
+
+## Qué hace
+
+- **Entrar**: con correo y contraseña, o **con un enlace de la revisión y solo el nombre** (no se necesita cuenta de Claude ni de nada).
+- **Maquetas** por sección, con buscador, filtros y etiqueta «Cambió» cuando una versión nueva trae una imagen distinta.
+- **Proponer cambios** sobre cada maqueta: pin numerado, lápiz, resaltador, borrador (4 colores), ampliar, y un texto con tipo (Cambiar, Quitar, Agregar, Pregunta).
+- **Votos** (de acuerdo / no) y **respuestas** en cada propuesta.
+- **Administración** (solo las cuentas de `js/config.js` y `firestore.rules`, con el correo verificado): aprobar, descartar, pedir más detalle, marcar como hecha; ver quién entró; cerrar la revisión (solo lectura); cambiar o apagar el enlace.
+- **Mensaje para Claude**: con lo aprobado, arma el texto (con lugar de cada pin y trazos, votos y notas), instrucciones base del proyecto editables, y un `.zip` con las **capturas anotadas** (pines y trazos dibujados) para adjuntar.
+- **Cargar maquetas** desde un **PDF** con formato, o desde **imágenes** nombradas con el código. Si el código ya existe, se actualiza la imagen y se marca «Cambió» solo si de verdad cambió; las propuestas se conservan (y se avisa si la maqueta cambió después de una propuesta).
+- **Comparar** una maqueta con la misma de otra revisión del proyecto (administración).
+- Diseño 2.0 de Conexiones de la Biblia (verde, sans, claro y oscuro automático).
+
+## Puesta en marcha (una sola vez)
+
+1. **Firebase → Authentication → Método de acceso**: activar **Correo electrónico/contraseña** y **Anónimo** (el anónimo es el de «entrar solo con tu nombre»).
+2. **Firebase → Authentication → Configuración → Dominios autorizados**: `versoconverso.github.io`.
+3. **Firebase → Firestore Database → Reglas**: pegar el contenido de `firestore.rules` y **Publicar**.
+4. **GitHub → Settings → Pages**: Source = rama `main`, carpeta `/ (root)`.
+5. Las dos cuentas de administración se crean desde la propia página («Crear cuenta») con su correo; llega un correo de confirmación y hay que tocar el enlace. **Sin confirmar el correo no hay permisos de administración** (así nadie puede hacerse pasar por ellas).
+
+Para agregar o quitar administradores: editar la lista en `firestore.rules` (seguridad) y en `js/config.js` (solo muestra u oculta botones) y volver a publicar las reglas.
+
+## Formato del PDF
+
+Cada página trae **arriba, como texto** (no como imagen):
+
+```
+L3                          ← código: 1 a 3 letras + 1 a 3 números (L3, E7, AB12)
+LECTURA                     ← sección, en MAYÚSCULAS (opcional)
+Lectura (primera vez)       ← título
+Se abre: toca el libro...   ← opcional, se ignora
+[ la maqueta como imagen, abajo ]
+```
+
+- Si una maqueta se partió en varias páginas, el título termina en `(1/2)`, `(2/2)`… y se unen solas.
+- Se recorta exactamente la imagen; el encabezado no entra a la maqueta.
+- Páginas sin texto: se leen igual, pero hay que escribir el código a mano en la vista previa.
+
+Para crear un PDF así desde una carpeta de imágenes:
+
+```
+pip install reportlab pillow
+python3 tools/crear_pdf_maquetas.py CARPETA salida.pdf [--lista maquetas.csv]
+```
+
+Las imágenes se llaman `L3 Lectura.png`, `E7_Estudio.jpg`… (código al inicio). `maquetas.csv` (opcional, UTF-8) con columnas `codigo,titulo,seccion,se_abre`.
+
+**Imágenes sueltas**: se pueden subir directo (varias a la vez) con el código al inicio del nombre.
+
+## Datos y seguridad (resumen)
+
+```
+projects/{pid}                    administración
+reviews/{rid}                     administración y quien entró con el enlace
+  members/{uid}                   cada quien su registro (entra con el token del enlace)
+  screens/{código}                datos y miniatura de cada maqueta
+  shots/{código}                  imagen completa (se pide una por una)
+  hashes/{código}                 huella para detectar cambios (solo administración)
+  notes/{id}  replies/{id}        propuestas, votos y respuestas
+users/{uid}  joined/{rid}         perfil y revisiones a las que entró
+```
+
+- Las reglas están en `firestore.rules`. Sin enlace no se ve nada. Quien propone solo edita lo suyo mientras no esté aprobado; los votos son de cada quien; el estado y la nota de administración son solo de administración.
+- Todo texto se muestra con `textContent` (nunca `innerHTML`); hay política CSP en `index.html`.
+- La configuración de Firebase en `js/config.js` es pública por diseño.
+
+## Pruebas
+
+```
+cd tools && npm install            # solo para pruebas y para reconstruir js/vendor
+npx firebase emulators:start --only auth,firestore --project revisor-maquetas   # en la raíz, necesita Java 11+
+NODE_PATH=tools/node_modules node test/rules.test.cjs   # 86 pruebas de reglas
+cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py
+```
+
+(`pip install playwright`, Chrome instalado; las pruebas usan `?emu=1` en localhost para hablar con el emulador.)
+
+## Ideas pendientes
+
+Flujo entre pantallas (qué botón lleva a cuál), cuadrícula comparativa de dos versiones, exportar todas las propuestas a CSV, avisos por correo cuando alguien propone, límite de propuestas por persona, App Check.

@@ -1,0 +1,77 @@
+import { el, icon, sheet, toast, promptSheet, confirmSheet, randomToken, fmtDate } from '../util.js';
+import { F, db, dref, col, ts, me, getAllDocs } from '../fb.js';
+import { route, go, accountMenu } from '../app.js';
+import { closeReview } from '../store.js';
+import { APP_NAME } from '../config.js';
+
+route('/', async (app) => {
+  const u = me();
+  closeReview();
+  if (!u) { go('#/entrar'); return; }
+  const page = el('div', { class: 'page' });
+  const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), accountMenu());
+  app.append(head, page);
+  if (u.pendingAdmin) page.append(el('div', { class: 'note warn' },
+    el('p', { text: 'Tu correo es de administración, pero falta confirmarlo para activar los permisos. Toca tu inicial arriba para reenviar el correo.' })));
+  if (u.admin) await adminHome(page); else await memberHome(page, u);
+});
+
+async function memberHome(page, u) {
+  const list = await getAllDocs(F.query(col('users', u.uid, 'joined'), F.orderBy('joinedAt', 'desc')));
+  page.append(el('h2', { text: 'Mis revisiones' }));
+  if (!list.length) { page.append(el('div', { class: 'empty' }, icon('link', 28), el('p', { text: 'Aún no tienes revisiones.' }), el('p', { class: 'muted', text: 'Abre el enlace que te compartieron y aparecerá aquí.' }))); return; }
+  page.append(el('div', { class: 'list' }, list.map((r) => el('a', { class: 'row-card', href: '#/r/' + r.id }, el('div', { class: 'grow' }, el('div', { class: 'strong', text: r.name }), el('div', { class: 'muted small', text: r.projectName })), icon('chevR')))));
+}
+
+async function adminHome(page) {
+  const [projects, reviews] = await Promise.all([
+    getAllDocs(F.query(col('projects'), F.orderBy('name'))),
+    getAllDocs(F.query(col('reviews'), F.orderBy('createdAt', 'desc')))
+  ]);
+  page.append(el('div', { class: 'row between' }, el('h2', { text: 'Proyectos' }),
+    el('button', { class: 'btn primary', on: { click: () => newProject() } }, icon('plus', 18), 'Proyecto')));
+  if (!projects.length) {
+    page.append(el('div', { class: 'empty' }, icon('grid', 28), el('p', { text: 'Crea tu primer proyecto.' }),
+      el('p', { class: 'muted', text: 'Un proyecto es una app (por ejemplo, «Conexiones de la Biblia»). Dentro van las revisiones por versión.' })));
+    return;
+  }
+  for (const p of projects) {
+    const rs = reviews.filter((r) => r.projectId === p.id);
+    page.append(el('section', { class: 'proj' },
+      el('div', { class: 'row between' }, el('h3', { text: p.name }),
+        el('div', { class: 'row' },
+          el('button', { class: 'iconbtn', 'aria-label': 'Más sobre el proyecto', on: { click: () => projectMenu(p, rs) } }, icon('more')),
+          el('button', { class: 'btn ghost sm', on: { click: () => newReview(p) } }, icon('plus', 16), 'Revisión'))),
+      rs.length ? el('div', { class: 'list' }, rs.map((r) => el('a', { class: 'row-card', href: '#/r/' + r.id },
+        el('div', { class: 'grow' }, el('div', { class: 'strong', text: r.name }), el('div', { class: 'muted small', text: fmtDate(r.createdAt) + (r.locked ? ' · cerrada' : '') })), icon('chevR'))))
+        : el('p', { class: 'muted small', text: 'Sin revisiones todavía.' })));
+  }
+}
+
+async function newProject() {
+  const name = await promptSheet({ title: 'Nuevo proyecto', label: 'Nombre de la app', ok: 'Crear' });
+  if (!name) return;
+  await F.addDoc(col('projects'), { name, createdAt: ts(), createdBy: me().uid, promptHeader: '' });
+  toast('Proyecto creado'); go('#/'); location.reload();
+}
+function projectMenu(p, rs) {
+  sheet((b, close) => {
+    b.append(el('h2', { text: p.name }),
+      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Cambiar nombre', value: p.name }); if (n) { await F.updateDoc(dref('projects', p.id), { name: n }); location.reload(); } } } }, icon('pencil'), 'Cambiar nombre'),
+      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Instrucciones base para Claude', multiline: true, value: p.promptHeader || '',
+        hint: 'Se ponen al inicio de cada mensaje que armes con los cambios aprobados: criterios de diseño, tono, reglas.', ok: 'Guardar' });
+        if (n != null) { await F.updateDoc(dref('projects', p.id), { promptHeader: n }); toast('Guardado'); } } } }, icon('clipboard'), 'Instrucciones base para Claude'),
+      rs.length ? null : el('button', { class: 'menu-item danger', on: { click: async () => { close(); if (await confirmSheet({ title: '¿Borrar el proyecto?', ok: 'Borrar', danger: true })) { await F.deleteDoc(dref('projects', p.id)); location.reload(); } } } }, icon('trash'), 'Borrar proyecto'));
+  });
+}
+function newReview(p) {
+  sheet((b, close) => {
+    const name = el('input', { class: 'field', placeholder: 'Por ejemplo: Diseño 2.0', maxLength: 80 });
+    b.append(el('h2', { text: 'Nueva revisión de ' + p.name }), el('p', { class: 'muted', text: 'Una revisión es una versión del diseño con sus maquetas.' }), name,
+      el('div', { class: 'row end' }, el('button', { class: 'btn primary', text: 'Crear', on: { click: async () => {
+        if (!name.value.trim()) return;
+        const ref = await F.addDoc(col('reviews'), { projectId: p.id, projectName: p.name, name: name.value.trim(), createdAt: ts(), createdBy: me().uid,
+          shareToken: randomToken(), shareEnabled: true, locked: false });
+        close(); go('#/r/' + ref.id); } } })));
+  });
+}

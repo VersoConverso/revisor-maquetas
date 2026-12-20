@@ -1,0 +1,142 @@
+rules_version = '2';
+
+// Revisor de maquetas — reglas de Firestore.
+// Administradores: solo estas cuentas, y solo con el correo VERIFICADO.
+// Para agregar o quitar un administrador, edita la lista de abajo y publica las reglas.
+// Las personas invitadas entran con el enlace de la revisión (token); sin enlace no ven nada.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') in ['isperval@gmail.com', 'aclarasiones@gmail.com'];
+    }
+
+    function revPath(rid) { return /databases/$(database)/documents/reviews/$(rid); }
+
+    function isMember(rid) {
+      return signedIn() && exists(/databases/$(database)/documents/reviews/$(rid)/members/$(request.auth.uid));
+    }
+
+    function reviewOpen(rid) { return get(revPath(rid)).data.get('locked', false) == false; }
+
+    // ---------- Perfil propio ----------
+    match /users/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'updatedAt']);
+      match /joined/{rid} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && isMember(rid)
+          && request.resource.data.keys().hasOnly(['name', 'projectName', 'joinedAt']);
+      }
+    }
+
+    // ---------- Proyectos (solo administradores) ----------
+    match /projects/{pid} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---------- Revisiones ----------
+    match /reviews/{rid} {
+      allow read: if isAdmin() || isMember(rid);
+      allow write: if isAdmin();
+
+      // Personas que entraron con el enlace
+      match /members/{uid} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'token', 'anon', 'joinedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+          && get(revPath(rid)).data.get('shareEnabled', false) == true
+          && request.resource.data.token == get(revPath(rid)).data.shareToken;
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      }
+
+      // Maquetas (datos pequeños) e imágenes (pesadas, se piden una por una)
+      match /screens/{sid} {
+        allow read: if isAdmin() || isMember(rid);
+        allow write: if isAdmin();
+      }
+      match /shots/{sid} {
+        allow read: if isAdmin() || isMember(rid);
+        allow write: if isAdmin()
+          && request.resource.data.keys().hasOnly(['img'])
+          && request.resource.data.img is string
+          && request.resource.data.img.size() < 980000
+          && request.resource.data.img.matches('^data:image/(jpeg|webp|png);base64,.*');
+      }
+
+      // Huellas de las imágenes (solo administración; sirven para detectar qué maqueta cambió)
+      match /hashes/{sid} {
+        allow read: if isAdmin();
+        allow write: if isAdmin() && request.resource.data.keys().hasOnly(['h']) && request.resource.data.h is string && request.resource.data.h.size() <= 6000;
+      }
+
+      // Notas, propuestas de cambio
+      match /notes/{nid} {
+        allow read: if isAdmin() || isMember(rid);
+
+        allow create: if (isAdmin() || isMember(rid)) && reviewOpen(rid)
+          && request.resource.data.keys().hasOnly(
+               ['sid', 'code', 'uid', 'authorName', 'tipo', 'text', 'pin', 'strokes', 'status', 'votes', 'rev', 'createdAt', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.status == 'propuesto'
+          && request.resource.data.sid is string && request.resource.data.sid.size() <= 80
+          && request.resource.data.code is string && request.resource.data.code.size() <= 20
+          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 60
+          && request.resource.data.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta']
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          && request.resource.data.strokes is string && request.resource.data.strokes.size() <= 60000
+          && request.resource.data.votes.size() == 0
+          && exists(/databases/$(database)/documents/reviews/$(rid)/screens/$(request.resource.data.sid));
+
+        allow update: if
+          // administración: estado, comentario y texto; nunca autor, maqueta ni fecha de creación
+          (isAdmin()
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'sid', 'code', 'createdAt'])
+            && request.resource.data.get('adminNote', '').size() <= 1000
+            && request.resource.data.status in ['propuesto', 'aprobado', 'descartado', 'detalle', 'hecho'])
+          // la autora o el autor edita lo suyo mientras no esté aprobado ni cerrado
+          || (isMember(rid) && reviewOpen(rid) && resource.data.uid == request.auth.uid
+            && resource.data.status in ['propuesto', 'detalle']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tipo', 'text', 'pin', 'strokes', 'updatedAt'])
+            && request.resource.data.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta']
+            && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+            && request.resource.data.strokes is string && request.resource.data.strokes.size() <= 60000)
+          // cualquier integrante vota; solo su propio voto
+          || (isMember(rid) && reviewOpen(rid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+            && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([request.auth.uid])
+            && (!(request.auth.uid in request.resource.data.votes)
+                || request.resource.data.votes[request.auth.uid] in [1, -1]));
+
+        allow delete: if isAdmin()
+          || (isMember(rid) && reviewOpen(rid) && resource.data.uid == request.auth.uid
+              && resource.data.status in ['propuesto', 'detalle', 'descartado']);
+
+        match /replies/{id} {
+          allow read: if isAdmin() || isMember(rid);
+          allow create: if (isAdmin() || isMember(rid)) && reviewOpen(rid)
+            && request.resource.data.keys().hasOnly(['uid', 'authorName', 'text', 'admin', 'createdAt'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.admin == isAdmin()
+            && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 60
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+          allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+        }
+      }
+    }
+  }
+}

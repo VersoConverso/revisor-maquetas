@@ -1,0 +1,45 @@
+import { el, $, clear, icon, toast } from './util.js';
+import { state, onAuth, me, auth, F } from './fb.js';
+import { APP_NAME } from './config.js';
+
+const routes = [];
+export function route(pattern, loader) { routes.push({ re: new RegExp('^' + pattern.replace(/:[a-z]+/g, '([^/]+)') + '$'), load: loader }); }
+export const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
+export const root = () => $('#app');
+let cleanup = null;
+export function onLeave(fn) { const prev = cleanup; cleanup = () => { try { prev && prev(); } catch {} try { fn(); } catch {} }; }
+
+export async function render() {
+  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
+  if (!state.ready) return;
+  const path = (location.hash.slice(1) || '/').split('?')[0];
+  const r = routes.find((x) => x.re.test(path));
+  const app = clear(root()); window.scrollTo(0, 0);
+  document.title = APP_NAME;
+  if (!r) { app.append(notFound()); return; }
+  const args = path.match(r.re).slice(1).map(decodeURIComponent);
+  try { await r.load(app, ...args); } catch (e) { console.error(e); app.append(errorBox(e)); }
+}
+export function notFound() { return el('div', { class: 'page narrow center' }, el('h1', { text: 'No encontré esa página' }), el('a', { class: 'btn primary', href: '#/', text: 'Ir al inicio' })); }
+export function errorBox(e) {
+  const denied = /permission|insufficient/i.test(e?.message || '');
+  return el('div', { class: 'page narrow center' }, el('h1', { text: denied ? 'No tienes acceso a esto' : 'Algo salió mal' }),
+    el('p', { class: 'muted', text: denied ? 'Pide a quien te invitó que te comparta el enlace de la revisión.' : 'Intenta de nuevo. Si sigue igual, avísanos.' }),
+    el('a', { class: 'btn primary', href: '#/', text: 'Ir al inicio' }));
+}
+
+// Barra superior de pantallas de paso: ← y título
+export function topbar({ title, sub, back, actions = [] }) {
+  return el('header', { class: 'topbar' },
+    back ? el('a', { class: 'iconbtn', href: back, 'aria-label': 'Volver' }, icon('back')) : null,
+    el('div', { class: 'tb-title' }, el('div', { class: 'tb-main', text: title }), sub ? el('div', { class: 'tb-sub', text: sub }) : null),
+    el('div', { class: 'tb-actions' }, actions));
+}
+
+export function accountMenu() {
+  const u = me(); if (!u) return null;
+  return el('button', { class: 'avatar', 'aria-label': 'Mi cuenta', text: (u.name[0] || '?').toUpperCase(), on: { click: () => import('./views/account.js').then((m) => m.openAccount()) } });
+}
+
+window.addEventListener('hashchange', render);
+onAuth(() => render());
