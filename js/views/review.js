@@ -85,7 +85,7 @@ function maquetas(body, st) {
     }
   };
   search.querySelector('input').addEventListener('input', (e) => { st.text = e.target.value; draw(); });
-  body.append(search, chips, grid, faltan()); draw();
+  body.append(el('p', { class: 'muted small', text: 'Toca una maqueta para verla y proponer cambios.' }), search, chips, grid, faltan()); draw();
 }
 
 function cambios(body, st, u) {
@@ -102,5 +102,5 @@ function cambios(body, st, u) {
     if (!ns.length) { list.append(el('div', { class: 'empty' }, icon('msg', 28), el('p', { text: store.notes.length ? 'No hay propuestas con ese filtro.' : 'Aún no hay propuestas.' }), el('p', { class: 'muted', text: 'Abre una maqueta y toca el pin o el lápiz para proponer un cambio.' }))); return; }
     list.append(...ns.map((n) => noteCard(n, { showScreen: true })));
   };
-  body.append(chips, list); draw();
+  body.append(el('p', { class: 'muted small', text: 'Todas las propuestas de esta revisión. Toca el nombre de la maqueta para ir a ella.' }), chips, list); draw();
 }

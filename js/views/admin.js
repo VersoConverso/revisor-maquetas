@@ -1,4 +1,4 @@
-import { el, icon, clear, toast, sheet, confirmSheet, promptSheet, copyText, download, makeZip, randomToken, fmtDate } from '../util.js';
+import { el, icon, clear, toast, toastUndo, sheet, confirmSheet, promptSheet, copyText, download, makeZip, randomToken, fmtDate } from '../util.js';
 import { F, db, dref, col, me, getAllDocs } from '../fb.js';
 import { go } from '../app.js';
 import { store } from '../store.js';
@@ -52,7 +52,9 @@ export async function promptTab(body) {
     notes.length ? el('div', { class: 'note' }, el('p', { class: 'strong', text: '¿Claude ya aplicó los cambios?' }),
       el('button', { class: 'btn ghost', text: 'Marcar las aprobadas como hechas', on: { click: async () => {
         if (!(await confirmSheet({ title: '¿Marcar ' + notes.length + ' como hechas?', text: 'Dejarán de aparecer en el mensaje.', ok: 'Marcar' }))) return;
-        const b = F.writeBatch(db); notes.forEach((n) => b.update(dref('reviews', store.rid, 'notes', n.id), { status: 'hecho' })); await b.commit(); toast('Listo'); } } })) : null);
+        const rid = store.rid; const ids = notes.map((n) => n.id);
+        const b = F.writeBatch(db); ids.forEach((id) => b.update(dref('reviews', rid, 'notes', id), { status: 'hecho' })); await b.commit();
+        toastUndo('Marcadas como hechas', async () => { const u = F.writeBatch(db); ids.forEach((id) => u.update(dref('reviews', rid, 'notes', id), { status: 'aprobado' })); await u.commit(); }); } } })) : null);
 }
 
 // ---------- Ajustes ----------

@@ -1,7 +1,7 @@
-import { el, icon, clear, toast, sheet, confirmSheet, loadImage, linkCodes } from '../util.js';
+import { el, icon, clear, toast, toastUndo, sheet, confirmSheet, loadImage, linkCodes } from '../util.js';
 import { me, F, dref, col, getAllDocs } from '../fb.js';
 import { route, go, topbar, onLeave, accountMenu } from '../app.js';
-import { store, openReview, onChange, getShot, notesOf, screenById, pinNumber, createNote, updateNote, isLocked } from '../store.js';
+import { store, openReview, onChange, getShot, notesOf, screenById, pinNumber, createNote, updateNote, deleteNote, isLocked } from '../store.js';
 import { noteCard } from '../notecard.js';
 import { TIPOS, COLORES } from '../config.js';
 
@@ -29,12 +29,18 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const idx = store.screens.findIndex((x) => x.id === sid);
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, zoom: false, cur: null,
+  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, zoom: false, cur: null, hist: [], redo: [],
     draft: { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] } };
+  // Historial de marcas del borrador (pin y trazos) para Deshacer / Rehacer
+  const snapOf = () => JSON.stringify({ pin: S.draft.pin, strokes: S.draft.strokes });
+  const snap = () => { S.hist.push(snapOf()); if (S.hist.length > 100) S.hist.shift(); S.redo = []; };
+  const apply = (j) => { const d = JSON.parse(j); S.draft.pin = d.pin; S.draft.strokes = d.strokes; draw(); paintToolbar(); };
+  const undo = () => { if (!S.hist.length) return; S.redo.push(snapOf()); apply(S.hist.pop()); };
+  const redo = () => { if (!S.redo.length) return; S.hist.push(snapOf()); apply(S.redo.pop()); };
 
   const menuBtn = u.admin ? el('button', { class: 'iconbtn', 'aria-label': 'Más opciones', on: { click: () => adminMenu(s) } }, icon('more')) : null;
   app.append(topbar({ title: s.code + ' · ' + s.title, sub: s.section, back: '#/r/' + rid,
-    actions: [prev ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + prev.id, 'aria-label': 'Anterior' }, icon('chevL')) : null,
+    actions: [el('button', { class: 'iconbtn', 'aria-label': 'Cómo se usa', title: 'Cómo se usa', on: { click: () => guide() } }, icon('help')), prev ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + prev.id, 'aria-label': 'Anterior' }, icon('chevL')) : null,
       next ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + next.id, 'aria-label': 'Siguiente' }, icon('chevR')) : null, menuBtn] }));
 
   const img = el('img', { alt: 'Maqueta ' + s.code, draggable: false });
@@ -82,26 +88,28 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     clear(notesBox);
     const ns = notesOf(sid);
     if (!ns.length) notesBox.append(el('div', { class: 'empty' }, icon('pin', 28), el('p', { text: 'Aún no hay propuestas en esta pantalla.' }),
-      isLocked() ? null : el('p', { class: 'muted', text: 'Toca el pin para señalar un lugar, el lápiz para dibujar, o el lápiz con + para solo escribir.' })));
+      isLocked() ? null : el('p', { class: 'muted', text: 'Elige «Señalar» o «Lápiz» abajo, marca la maqueta y toca «Escribir propuesta». También puedes solo escribir.' })));
     for (const n of ns) notesBox.append(noteCard(n, { selected: S.sel === n.id, onSelect: (x) => select(x.id), onEdit: (x) => edit(x) }));
   }
 
   // ---- herramientas ----
   const hasDraft = () => S.draft.pin || S.draft.strokes.length;
+  const HINTS = { ver: 'Desliza para recorrer la maqueta. Elige otra herramienta para marcar.', pin: 'Toca la maqueta donde quieres señalar', pencil: 'Dibuja con el dedo sobre la maqueta para marcar lo que cambiarías',
+    hl: 'Pasa el dedo sobre la zona que quieres resaltar', erase: 'Pasa el dedo sobre un trazo o pin para borrarlo' };
   function paintToolbar() {
     clear(toolbar);
     if (isLocked()) { toolbar.append(el('span', { class: 'muted small', text: 'Esta revisión está cerrada: solo lectura.' })); return; }
-    const t = (mode, ic, label) => el('button', { class: 'tool' + (S.mode === mode ? ' on' : ''), 'aria-label': label, title: label, 'aria-pressed': S.mode === mode,
-      on: { click: () => { S.mode = mode; setMode(); paintToolbar(); } } }, icon(ic, 22));
-    const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover y ver'), t('pin', 'pin', 'Señalar un lugar'), t('pencil', 'pencil', 'Lápiz'), t('hl', 'highlighter', 'Resaltador'), t('erase', 'eraser', 'Borrador'),
-      el('span', { class: 'toolsep' }),
-      el('button', { class: 'tool', 'aria-label': 'Deshacer', disabled: !hasDraft(), on: { click: () => { if (S.draft.strokes.length) S.draft.strokes.pop(); else S.draft.pin = null; draw(); paintToolbar(); } } }, icon('undo', 22)),
-      el('button', { class: 'tool' + (S.zoom ? ' on' : ''), 'aria-label': 'Ampliar', on: { click: () => { S.zoom = !S.zoom; stage.classList.toggle('zoom', S.zoom); paintToolbar(); setTimeout(draw, 30); } } }, icon('zoom', 22)),
-      el('button', { class: 'tool' + (S.showMarks ? ' on' : ''), 'aria-label': 'Mostrar u ocultar marcas', on: { click: () => { S.showMarks = !S.showMarks; draw(); paintToolbar(); } } }, icon('eye', 22)));
-    const rowB = el('div', { class: 'trow' });
-    if (['pencil', 'hl'].includes(S.mode)) rowB.append(...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; paintToolbar(); } } })));
-    rowB.append(el('span', { class: 'grow' }), el('button', { class: 'btn primary sm', on: { click: () => compose() } }, icon(hasDraft() ? 'check' : 'plus', 16), hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta'));
-    toolbar.append(rowA, rowB);
+    const t = (mode, ic, label) => el('button', { class: 'tool' + (S.mode === mode ? ' on' : ''), 'aria-label': label, 'aria-pressed': S.mode === mode,
+      on: { click: () => { S.mode = mode; setMode(); paintToolbar(); } } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
+    const a = (ic, label, fn, dis, on) => el('button', { class: 'tool' + (on ? ' on' : ''), 'aria-label': label, disabled: dis, on: { click: fn } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
+    const hint = S.mode === 'ver' && hasDraft() ? 'Cuando termines, toca «Guardar propuesta»' : HINTS[S.mode];
+    const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'pin', 'Señalar'), t('pencil', 'pencil', 'Lápiz'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
+    const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', undo, !S.hist.length), a('redo', 'Rehacer', redo, !S.redo.length), el('span', { class: 'toolsep' }),
+      a('zoom', 'Ampliar', () => { S.zoom = !S.zoom; stage.classList.toggle('zoom', S.zoom); paintToolbar(); setTimeout(draw, 30); }, false, S.zoom),
+      a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; draw(); paintToolbar(); }, false, S.showMarks));
+    const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; paintToolbar(); } } }))) : null;
+    toolbar.append(el('div', { class: 'hint', text: hint }), rowA, rowB, colors,
+      el('button', { class: 'btn primary block', on: { click: () => compose() } }, icon(hasDraft() ? 'check' : 'plus', 18), hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta'));
   }
   function setMode() { canvas.style.touchAction = S.mode === 'ver' ? 'auto' : 'none'; canvas.style.cursor = S.mode === 'ver' ? 'default' : S.mode === 'pin' ? 'crosshair' : 'crosshair'; canvas.style.pointerEvents = S.mode === 'ver' ? 'none' : 'auto'; }
   const pt = (e) => { const r = stageIn.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
@@ -110,8 +118,8 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     if (S.mode === 'ver' || isLocked()) return;
     e.preventDefault(); canvas.setPointerCapture(e.pointerId);
     const [x, y] = pt(e);
-    if (S.mode === 'pin') { S.draft.pin = { x: r4(x), y: r4(y) }; draw(); paintToolbar(); return; }
-    if (S.mode === 'erase') { S.erasing = true; erase(x, y); return; }
+    if (S.mode === 'pin') { snap(); S.draft.pin = { x: r4(x), y: r4(y) }; draw(); paintToolbar(); return; }
+    if (S.mode === 'erase') { S.erasing = true; S.eraseSnap = snapOf(); erase(x, y); return; }
     S.cur = { t: S.mode === 'hl' ? 'h' : 'p', c: S.color, w: 0.005, p: [r4(x), r4(y)] };
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -121,18 +129,21 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     if (Math.hypot(x - lx, y - ly) < 0.002) return; p.push(r4(x), r4(y)); draw();
   });
   const end = () => {
-    S.erasing = false;
-    if (S.cur) { if (S.cur.p.length >= 2) S.draft.strokes.push(S.cur); S.cur = null; draw(); paintToolbar(); }
+    S.erasing = false; S.eraseSnap = null;
+    if (S.cur) { if (S.cur.p.length >= 2) { snap(); S.draft.strokes.push(S.cur); } S.cur = null; draw(); paintToolbar(); }
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
   function erase(x, y) {
-    const before = S.draft.strokes.length;
+    const before = S.draft.strokes.length; const pinBefore = !!S.draft.pin;
     S.draft.strokes = S.draft.strokes.filter((st) => { for (let i = 0; i < st.p.length; i += 2) if (Math.hypot(st.p[i] - x, st.p[i + 1] - y) < 0.025) return false; return true; });
     if (S.draft.pin && Math.hypot(S.draft.pin.x - x, S.draft.pin.y - y) < 0.04) S.draft.pin = null;
-    if (before !== S.draft.strokes.length || !S.draft.pin) { draw(); paintToolbar(); }
+    if (before !== S.draft.strokes.length || (pinBefore && !S.draft.pin)) {
+      if (S.eraseSnap) { S.hist.push(S.eraseSnap); S.redo = []; S.eraseSnap = null; }
+      draw(); paintToolbar();
+    }
   }
 
-  function edit(n) { S.draft = { editId: n.id, tipo: n.tipo, text: n.text, pin: n.pin, strokes: parse(n) }; S.sel = n.id; draw(); paintToolbar(); compose(); }
+  function edit(n) { S.hist = []; S.redo = []; S.draft = { editId: n.id, tipo: n.tipo, text: n.text, pin: n.pin, strokes: parse(n) }; S.sel = n.id; draw(); paintToolbar(); compose(); }
   function compose() {
     sheet((b, close) => {
       const tipo = el('div', { class: 'chips' });
@@ -151,14 +162,21 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
             ev.target.disabled = true;
             try {
               const data = { tipo: S.draft.tipo, text: t, pin: S.draft.pin, strokes: JSON.stringify(S.draft.strokes) };
-              if (S.draft.editId) await updateNote(S.draft.editId, data); else await createNote(sid, data);
-              reset(); close(); toast('Propuesta guardada');
+              if (S.draft.editId) {
+                const old = store.notes.find((x) => x.id === S.draft.editId); const id = S.draft.editId;
+                await updateNote(id, data); reset(); close();
+                if (old) toastUndo('Cambios guardados', () => updateNote(id, { tipo: old.tipo, text: old.text, pin: old.pin || null, strokes: old.strokes || '[]' }));
+                else toast('Cambios guardados');
+              } else {
+                const id = await createNote(sid, data); reset(); close();
+                toastUndo('Propuesta guardada', () => deleteNote(id));
+              }
             } catch (e) { console.error(e); toast('No se pudo guardar. Revisa tu conexión.', 'err'); ev.target.disabled = false; }
           } } })));
       text.addEventListener('input', () => { S.draft.text = text.value; });
     });
   }
-  function reset() { S.draft = { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] }; draw(); paintToolbar(); }
+  function reset() { S.hist = []; S.redo = []; S.draft = { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] }; draw(); paintToolbar(); }
 
   // ---- menú de administración ----
   function adminMenu(sc) {
@@ -200,6 +218,20 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     inp.click();
   }
 
+  function guide() {
+    sheet((b, close) => {
+      const step = (n, t, p) => el('div', { class: 'guide-step' }, el('span', { class: 'n', text: n }), el('div', {}, el('div', { class: 't', text: t }), el('p', { class: 'muted', text: p })));
+      b.append(el('h2', { text: 'Así propones un cambio' }),
+        step('1', 'Señala o dibuja', 'Toca «Señalar» y luego el lugar de la maqueta, o usa el lápiz para rodear lo que cambiarías.'),
+        step('2', 'Cuéntanos el cambio', 'Toca «Escribir propuesta» y explica con tus palabras qué quieres.'),
+        step('3', 'Guarda', 'Tu propuesta queda en la lista. Puedes editarla, borrarla o deshacer.'),
+        el('p', { class: 'muted small', text: 'Puedes volver a ver esta guía con el botón «?» de la barra de arriba.' }),
+        el('button', { class: 'btn primary block', text: 'Entendido', on: { click: close } }));
+    });
+  }
+  if (!isLocked() && !localStorage.getItem('rm-guia')) { try { localStorage.setItem('rm-guia', '1'); } catch {} guide(); }
+
+  document.body.classList.add('has-tb'); onLeave(() => document.body.classList.remove('has-tb'));
   setMode(); paintToolbar(); paintNotes(); draw();
   const off = onChange(() => { paintNotes(); draw(); paintToolbar(); });
   onLeave(off);

@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/e2e/05_maquetas.png')
     # abrir pantalla, pin + trazo + propuesta
     pg.click('.tile:has-text("L1")'); pg.wait_for_selector('.stage-in img'); time.sleep(.6)
-    pg.click('button[aria-label="Señalar un lugar"]')
+    pg.click('button[aria-label="Señalar"]')
     box=pg.locator('.stage-in').bounding_box()
     pg.mouse.click(box['x']+box['width']*0.3, box['y']+box['height']*0.2)
     pg.click('button[aria-label="Lápiz"]')

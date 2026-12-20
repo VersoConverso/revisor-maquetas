@@ -1,6 +1,6 @@
 import { el, icon, toast, confirmSheet, promptSheet, fmtDate, clear } from './util.js';
 import { F, me, getAllDocs } from './fb.js';
-import { store, pinNumber, score, setStatus, deleteNote, vote, addReply, repliesRef, isLocked, screenById } from './store.js';
+import { store, pinNumber, score, setStatusUndoable, deleteNoteUndoable, vote, addReply, repliesRef, isLocked, screenById } from './store.js';
 import { TIPOS, ESTADOS } from './config.js';
 
 export function hasMarks(n) { try { return JSON.parse(n.strokes || '[]').length > 0; } catch { return false; } }
@@ -37,7 +37,7 @@ export function noteCard(n, opts = {}) {
   }
   if ((mine && !locked && ['propuesto', 'detalle', 'descartado'].includes(n.status)) || u?.admin) {
     bar.append(el('button', { class: 'votebtn', 'aria-label': 'Borrar propuesta', on: { click: async () => {
-      if (await confirmSheet({ title: '¿Borrar esta propuesta?', ok: 'Borrar', danger: true })) { await deleteNote(n.id).catch(() => toast('No se pudo borrar.', 'err')); } } } }, icon('trash', 16)));
+      if (await confirmSheet({ title: '¿Borrar esta propuesta?', ok: 'Borrar', danger: true })) deleteNoteUndoable(n); } } }, icon('trash', 16)));
   }
   card.append(bar);
   if (u?.admin) card.append(adminBar(n));
@@ -48,13 +48,13 @@ export function noteCard(n, opts = {}) {
 export function adminBar(n) {
   const b = el('div', { class: 'row' });
   const btn = (label, status, cls = 'ghost') => el('button', { class: 'btn sm ' + cls, text: label, disabled: n.status === status,
-    on: { click: async () => { await setStatus(n.id, status).catch(() => toast('No se pudo cambiar.', 'err')); } } });
+    on: { click: async () => { await setStatusUndoable(n, status).catch(() => toast('No se pudo cambiar.', 'err')); } } });
   b.append(btn('Aprobar', 'aprobado', n.status === 'aprobado' ? 'ghost' : 'primary'), btn('Descartar', 'descartado'),
     el('button', { class: 'btn sm ghost', text: 'Pedir detalle', on: { click: async () => {
       const t = await promptSheet({ title: 'Pedir más detalle', label: '¿Qué falta aclarar?', multiline: true, value: n.adminNote || '', ok: 'Enviar' });
-      if (t) await setStatus(n.id, 'detalle', t).catch(() => toast('No se pudo enviar.', 'err')); } } }),
+      if (t) await setStatusUndoable(n, 'detalle', t).catch(() => toast('No se pudo enviar.', 'err')); } } }),
     n.status === 'aprobado' ? btn('Marcar hecho', 'hecho') : null,
-    n.status !== 'propuesto' ? el('button', { class: 'link', text: 'Volver a propuesto', on: { click: () => setStatus(n.id, 'propuesto') } }) : null);
+    n.status !== 'propuesto' ? el('button', { class: 'link', text: 'Volver a propuesto', on: { click: () => setStatusUndoable(n, 'propuesto').catch(() => toast('No se pudo cambiar.', 'err')) } }) : null);
   return b;
 }
 

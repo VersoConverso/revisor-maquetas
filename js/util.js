@@ -32,7 +32,8 @@ const P = {
   eraser: 'M20 20H9L3.6 14.6a2 2 0 0 1 0-2.8l8.8-8.8a2 2 0 0 1 2.8 0l5.8 5.8a2 2 0 0 1 0 2.8L13 20M8 9l7 7',
   pin: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0ZM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   hand: 'M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.4L3.4 16a2 2 0 0 1 3.2-2.4L8 15',
-  undo: 'M3 7v6h6M3 13a9 9 0 1 0 3-7.7L3 8',
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   more: 'M12 12h.01M12 5h.01M12 19h.01',
   link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   copy: 'M8 8h12v12H8zM4 16V4h12',
@@ -78,6 +79,17 @@ export function toast(msg, kind) {
   if (!t) { t = el('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(t); }
   t.textContent = msg; t.className = 'show' + (kind ? ' ' + kind : '');
   clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, 3200);
+}
+
+// Aviso con botón «Deshacer» (dura unos segundos)
+export function toastUndo(msg, onUndo, ms = 7000) {
+  let t = $('#toast');
+  if (!t) { t = el('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(t); }
+  t.textContent = '';
+  t.append(el('span', { text: msg }), el('button', { type: 'button', class: 'toast-act', text: 'Deshacer', on: { click: async () => {
+    clearTimeout(toastT); t.className = '';
+    try { await onUndo(); toast('Listo, se deshizo'); } catch (e) { console.error(e); toast('No se pudo deshacer.', 'err'); } } } }));
+  t.className = 'show act'; clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, ms);
 }
 
 // Hoja desde abajo: sin ×, se cierra tocando fuera o con la barrita

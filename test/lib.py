@@ -19,6 +19,7 @@ def browser(p):
     return p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
 def page_for(b, w=390, h=844, logs=None):
     ctx=b.new_context(viewport={'width':w,'height':h}, device_scale_factor=2, has_touch=False)
+    ctx.add_init_script("try{if(!sessionStorage.getItem('rm-t-guia'))localStorage.setItem('rm-guia','1')}catch(e){}")
     pg=ctx.new_page()
     errs=logs if logs is not None else []
     pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error','warning') else None)

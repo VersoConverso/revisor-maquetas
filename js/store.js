@@ -1,11 +1,15 @@
 // Datos de la revisión abierta: revisión, maquetas y notas en vivo; imágenes bajo demanda.
 import { F, db, dref, col, ts, me, track } from './fb.js';
+import { toast, toastUndo } from './util.js';
 
-export const store = { rid: null, myName: '', review: null, screens: [], notes: [], shots: new Map(), subs: [], fns: new Set() };
+export const store = { hidden: new Set(), rid: null, myName: '', review: null, screens: [], notes: [], shots: new Map(), subs: [], fns: new Set() };
 const emit = () => store.fns.forEach((f) => f());
 export function onChange(fn) { store.fns.add(fn); return () => store.fns.delete(fn); }
 
-export function closeReview() { store.subs.forEach((u) => u()); store.subs = []; store.rid = null; store.review = null; store.myName = ''; store.fns.clear(); }
+const flushers = new Set();
+export const flushDeletes = () => { [...flushers].forEach((f) => f()); };
+addEventListener('pagehide', flushDeletes);
+export function closeReview() { flushDeletes(); store.subs.forEach((u) => u()); store.subs = []; store.rid = null; store.review = null; store.myName = ''; store.fns.clear(); }
 
 export async function openReview(rid) {
   if (store.rid === rid && store.review) return store;
@@ -27,7 +31,7 @@ export async function openReview(rid) {
       if (first[1]) { first[1] = false; done(); } else emit();
     }, fail(1)));
     store.subs.push(F.onSnapshot(F.query(col('reviews', rid, 'notes'), F.orderBy('createdAt')), (s) => {
-      store.notes = s.docs.map((d) => ({ id: d.id, ...d.data(), pending: d.metadata.hasPendingWrites }));
+      store.notes = s.docs.filter((d) => !store.hidden.has(d.id)).map((d) => ({ id: d.id, ...d.data(), pending: d.metadata.hasPendingWrites }));
       if (first[2]) { first[2] = false; done(); } else emit();
     }, fail(2)));
   });
@@ -61,7 +65,31 @@ export async function createNote(sid, { tipo, text, pin, strokes }) {
 }
 export const updateNote = (id, data) => F.updateDoc(dref('reviews', store.rid, 'notes', id), { ...data, updatedAt: ts() });
 export const setStatus = (id, status, adminNote) => F.updateDoc(dref('reviews', store.rid, 'notes', id), adminNote === undefined ? { status } : { status, adminNote });
+const AVISO = { aprobado: 'Propuesta aprobada', descartado: 'Propuesta descartada', detalle: 'Pedimos más detalle', hecho: 'Marcada como hecha', propuesto: 'Vuelve a «Por revisar»' };
+// Cambiar el estado con «Deshacer» (vuelve al estado y a la nota anteriores)
+export async function setStatusUndoable(n, status, adminNote) {
+  const rid = store.rid; const prev = { status: n.status, adminNote: n.adminNote };
+  await setStatus(n.id, status, adminNote);
+  toastUndo(AVISO[status] || 'Listo', () => F.updateDoc(dref('reviews', rid, 'notes', n.id),
+    adminNote === undefined ? { status: prev.status } : { status: prev.status, adminNote: prev.adminNote ?? F.deleteField() }));
+}
 export const deleteNote = (id) => F.deleteDoc(dref('reviews', store.rid, 'notes', id));
+// Borrar con «Deshacer»: la propuesta se oculta ya y se borra de verdad a los 7 s (o al salir de la pantalla)
+export function deleteNoteUndoable(n) {
+  const rid = store.rid; const at = store.notes.findIndex((x) => x.id === n.id);
+  store.hidden.add(n.id); store.notes = store.notes.filter((x) => x.id !== n.id); emit();
+  let undone = false; let timer = null;
+  const flush = async () => {
+    if (undone) return; undone = true; clearTimeout(timer); flushers.delete(flush);
+    try { await F.deleteDoc(dref('reviews', rid, 'notes', n.id)); } catch { toast('No se pudo borrar.', 'err'); }
+    store.hidden.delete(n.id);
+  };
+  flushers.add(flush); timer = setTimeout(flush, 7000);
+  toastUndo('Propuesta borrada', () => {
+    if (undone) return; undone = true; clearTimeout(timer); flushers.delete(flush); store.hidden.delete(n.id);
+    if (store.rid === rid) { store.notes.splice(Math.min(at < 0 ? store.notes.length : at, store.notes.length), 0, n); emit(); }
+  }, 7000);
+}
 export async function vote(note, v) {
   const uid = me().uid; const cur = (note.votes || {})[uid];
   await F.updateDoc(dref('reviews', store.rid, 'notes', note.id), { ['votes.' + uid]: cur === v ? F.deleteField() : v });

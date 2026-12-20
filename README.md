@@ -96,7 +96,7 @@ users/{uid}  joined/{rid}         perfil y revisiones a las que entró
 cd tools && npm install            # solo para pruebas y para reconstruir js/vendor
 npx firebase emulators:start --only auth,firestore --project revisor-maquetas   # en la raíz, necesita Java 11+
 NODE_PATH=tools/node_modules node test/rules.test.cjs   # 100 pruebas de reglas
-cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py
+cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py   # (undo_test usa la revisión que deja e2e)
 ```
 
 (`pip install playwright`, Chrome instalado; las pruebas usan `?emu=1` en localhost para hablar con el emulador.)

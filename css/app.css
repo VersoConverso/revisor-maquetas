@@ -107,7 +107,10 @@ textarea.field{resize:vertical;min-height:88px}
 .pin span{rotate:45deg;line-height:1}.pin.dim{opacity:.45}.pin.draft{background:#D1242F}
 .toolbar{position:sticky;bottom:0;z-index:15;display:flex;flex-direction:column;gap:var(--s1);padding:var(--s1) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);max-width:760px;margin:0 auto}
 .trow{display:flex;gap:2px;align-items:center;justify-content:center;min-height:44px}
-.tool{width:40px;height:40px;flex:none;border-radius:var(--r2);border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.tool{width:62px;height:54px;flex:none;border-radius:var(--r2);border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;color:var(--ink)}
+.tool .lbl{font-size:var(--t-xs);line-height:1;font-weight:600}
+.tool:disabled{opacity:.35;cursor:default}
+.hint{background:var(--accent-soft);color:var(--accent);font-size:var(--t-s);font-weight:600;padding:var(--s2) var(--s3);text-align:center;border-radius:var(--r1)}
 .tool.on{background:var(--accent);color:var(--accent-ink)}
 .dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.dot.on{box-shadow:0 0 0 3px var(--ink)}
 .toolsep{width:1px;height:28px;background:var(--line);margin:0 var(--s1)}
@@ -140,3 +143,8 @@ textarea.field{resize:vertical;min-height:88px}
 .note.install{display:flex;flex-direction:column;gap:var(--s2);margin-bottom:var(--s4)}
 .codelink{font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .faltan{margin-top:var(--s5)} .faltan summary{cursor:pointer} .faltan ul{margin:var(--s3) 0;padding-left:var(--s5)} .faltan li{margin:2px 0}
+
+#toast.act{pointer-events:auto;display:flex;align-items:center;gap:var(--s4);border-radius:var(--r2);bottom:calc(24px + env(safe-area-inset-bottom))}
+body.has-tb #toast.act{bottom:calc(250px + env(safe-area-inset-bottom))}
+#toast .toast-act{border:0;background:transparent;color:#6FE08D;font-weight:700;font-size:var(--t-s);cursor:pointer;padding:var(--s1) var(--s2)}
+.guide-step{display:flex;gap:var(--s3);align-items:flex-start;margin:var(--s4) 0}.guide-step .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}.guide-step p{margin:0}.guide-step .t{font-weight:700;font-size:var(--t-m);margin-bottom:2px}
