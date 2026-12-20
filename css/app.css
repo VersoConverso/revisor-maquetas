@@ -148,3 +148,5 @@ textarea.field{resize:vertical;min-height:88px}
 body.has-tb #toast.act{bottom:calc(250px + env(safe-area-inset-bottom))}
 #toast .toast-act{border:0;background:transparent;color:#6FE08D;font-weight:700;font-size:var(--t-s);cursor:pointer;padding:var(--s1) var(--s2)}
 .guide-step{display:flex;gap:var(--s3);align-items:flex-start;margin:var(--s4) 0}.guide-step .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}.guide-step p{margin:0}.guide-step .t{font-weight:700;font-size:var(--t-m);margin-bottom:2px}
+.edge{position:fixed;width:48px;z-index:12;touch-action:pan-y}.edge.l{left:0}.edge.r{right:0}
+.edge::after{content:'';position:absolute;top:50%;width:4px;height:44px;border-radius:2px;background:var(--line);transform:translateY(-50%);opacity:0}.edge.l::after{left:3px}.edge.r::after{right:3px}.edge.has::after{opacity:1}

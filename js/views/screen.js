@@ -110,8 +110,34 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; paintToolbar(); } } }))) : null;
     toolbar.append(el('div', { class: 'hint', text: hint }), rowA, rowB, colors,
       el('button', { class: 'btn primary block', on: { click: () => compose() } }, icon(hasDraft() ? 'check' : 'plus', 18), hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta'));
+    paintEdges();
   }
-  function setMode() { canvas.style.touchAction = S.mode === 'ver' ? 'auto' : 'none'; canvas.style.cursor = S.mode === 'ver' ? 'default' : S.mode === 'pin' ? 'crosshair' : 'crosshair'; canvas.style.pointerEvents = S.mode === 'ver' ? 'none' : 'auto'; }
+  // Deslizar desde las orillas de la pantalla (solo con «Mover») pasa a la maqueta anterior o siguiente
+  const edges = ['l', 'r'].map((side) => {
+    const d = el('div', { class: 'edge ' + side, 'aria-hidden': 'true' }); let start = null;
+    d.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; try { d.setPointerCapture(e.pointerId); } catch {} });
+    d.addEventListener('pointercancel', () => { start = null; });
+    d.addEventListener('pointerup', (e) => {
+      if (!start) return; const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
+      if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      goTo(dx < 0 ? next : prev);
+    });
+    document.body.append(d); return d;
+  });
+  onLeave(() => edges.forEach((d) => d.remove()));
+  async function goTo(target) {
+    if (!target) return;
+    if (hasDraft() && !(await confirmSheet({ title: '¿Pasar a otra maqueta?', text: 'Tienes marcas sin guardar; se perderán.', ok: 'Pasar' }))) return;
+    go('#/r/' + rid + '/s/' + target.id);
+  }
+  const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet')) return; if (e.key === 'ArrowLeft') goTo(prev); else if (e.key === 'ArrowRight') goTo(next); };
+  document.addEventListener('keydown', onKey); onLeave(() => document.removeEventListener('keydown', onKey));
+  function paintEdges() {
+    const top = document.querySelector('.topbar')?.offsetHeight || 56;
+    edges[0].classList.toggle('has', !!prev); edges[1].classList.toggle('has', !!next);
+    for (const d of edges) { d.style.top = top + 'px'; d.style.bottom = (toolbar.offsetHeight || 0) + 'px'; d.style.pointerEvents = S.mode === 'ver' ? 'auto' : 'none'; }
+  }
+  function setMode() { paintEdges(); canvas.style.touchAction = S.mode === 'ver' ? 'auto' : 'none'; canvas.style.cursor = S.mode === 'ver' ? 'default' : S.mode === 'pin' ? 'crosshair' : 'crosshair'; canvas.style.pointerEvents = S.mode === 'ver' ? 'none' : 'auto'; }
   const pt = (e) => { const r = stageIn.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
   const r4 = (n) => Math.round(n * 10000) / 10000;
   canvas.addEventListener('pointerdown', (e) => {
@@ -225,7 +251,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
         step('1', 'Señala o dibuja', 'Toca «Señalar» y luego el lugar de la maqueta, o usa el lápiz para rodear lo que cambiarías.'),
         step('2', 'Cuéntanos el cambio', 'Toca «Escribir propuesta» y explica con tus palabras qué quieres.'),
         step('3', 'Guarda', 'Tu propuesta queda en la lista. Puedes editarla, borrarla o deshacer.'),
-        el('p', { class: 'muted small', text: 'Puedes volver a ver esta guía con el botón «?» de la barra de arriba.' }),
+        el('p', { class: 'muted small', text: 'Para pasar a otra maqueta, con «Mover» elegido desliza el dedo desde la orilla de la pantalla hacia el centro. Puedes volver a ver esta guía con el botón «?» de arriba.' }),
         el('button', { class: 'btn primary block', text: 'Entendido', on: { click: close } }));
     });
   }
