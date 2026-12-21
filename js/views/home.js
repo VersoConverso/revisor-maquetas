@@ -1,6 +1,7 @@
 import { el, icon, sheet, toast, promptSheet, confirmSheet, randomToken, fmtDate } from '../util.js';
 import { F, db, dref, col, ts, me, getAllDocs } from '../fb.js';
 import { go, accountMenu } from '../app.js';
+import { avisosBtn } from '../avisos.js';
 import { closeReview } from '../store.js';
 import { installBlock } from '../install.js';
 import { APP_NAME } from '../config.js';
@@ -10,7 +11,7 @@ export default async (app) => {
   closeReview();
   if (!u) { go('#/entrar'); return; }
   const page = el('div', { class: 'page' });
-  const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), accountMenu());
+  const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), el('div', { class: 'row' }, avisosBtn(), accountMenu()));
   app.append(head, page);
   const ib = installBlock(); if (ib) page.prepend(ib);
   if (u.pendingAdmin) page.append(el('div', { class: 'note warn' },

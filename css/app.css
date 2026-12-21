@@ -167,3 +167,16 @@ body.has-tb #toast.act{bottom:calc(250px + env(safe-area-inset-bottom))}
 .toolbar.compact .tool{height:44px}.toolbar.compact .tool .lbl{display:none}
 .composer-head strong{white-space:nowrap}
 .route{display:contents}
+/* campana de avisos */
+.bell{position:relative}
+.bell .badge{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#D1242F;color:#fff;font:600 11px/18px system-ui,sans-serif;text-align:center;pointer-events:none}
+.bell .badge[hidden]{display:none}
+.avisos{display:flex;flex-direction:column;gap:var(--s1)}
+.avisos .row.between{justify-content:space-between;align-items:center;margin-bottom:var(--s2)}
+.aviso{display:flex;gap:var(--s3);align-items:flex-start;text-align:left;width:100%;padding:var(--s3);border:0;border-radius:var(--r2);background:transparent;color:var(--ink);cursor:pointer;font:inherit}
+.aviso:hover{background:var(--fill)}
+.aviso .dot{flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%;background:transparent}
+.aviso.new .dot{background:var(--accent)}.aviso.new .aviso-t{font-weight:600}
+.aviso-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.aviso-x{color:var(--muted);font-size:var(--t-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:480px){.topbar{gap:var(--s1);padding:var(--s2)}.topbar .iconbtn{width:38px}.tb-actions{gap:0}}

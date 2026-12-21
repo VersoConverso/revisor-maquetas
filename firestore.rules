@@ -72,6 +72,55 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Administración visible (solo su id y nombre) ----------
+    // Sirve para que quien propone sepa a quién avisar. Cada administrador se registra a sí mismo.
+    match /admins/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'at'])
+        && shortStr(request.resource.data.name, 60)
+        && request.resource.data.at == request.time;
+      allow delete: if isAdmin() && request.auth.uid == uid;
+    }
+
+    // ---------- Avisos (campana) ----------
+    // Cada aviso lo escribe quien hizo algo, en la bandeja de quien debe enterarse.
+    // Solo la dueña o el dueño de la bandeja lo lee y lo marca como leído; quien lo escribió puede quitarlo (Deshacer).
+    function noteOf(rid, nid) { return get(/databases/$(database)/documents/reviews/$(rid)/notes/$(nid)).data; }
+    function avisoOk(to, d) {
+      return d.keys().hasOnly(['t', 'rid', 'nid', 'sid', 'code', 'rname', 'by', 'byName', 'text', 'link', 'at', 'read'])
+        && d.keys().hasAll(['t', 'rid', 'by', 'byName', 'at', 'read'])
+        && d.by == request.auth.uid && to != request.auth.uid
+        && d.at == request.time && d.read == false
+        && d.rid is string && d.rid.size() > 0 && d.rid.size() <= 40
+        && shortStr(d.get('nid', ''), 40) && shortStr(d.get('sid', ''), 80) && shortStr(d.get('code', ''), 20)
+        && shortStr(d.get('rname', ''), 120) && shortStr(d.get('text', ''), 160)
+        && d.byName is string && d.byName.size() > 0 && d.byName.size() <= 60
+        && (d.t == 'revision'
+              // nueva revisión: solo administración; el enlace es el de unirse a esa revisión
+              ? (isAdmin() && d.link is string && d.link.size() <= 300 && d.link.matches('^#/unirse/' + d.rid + '/[A-Za-z0-9_-]+$'))
+              : (!d.keys().hasAny(['link']) && (isAdmin() || isMember(d.rid)) && ownName(d.rid, d.byName)
+                && d.nid is string && d.nid.size() > 0
+                && (
+                  // a quien propuso: le piden detalle, cambia su estado (solo administración) o le responden
+                  (d.t in ['detalle', 'aprobado', 'hecho'] && isAdmin() && noteOf(d.rid, d.nid).uid == to)
+                  || (d.t == 'respuesta' && noteOf(d.rid, d.nid).uid == to)
+                  // a la administración: propuesta o idea nueva (de quien la escribió) o una respuesta
+                  || (d.t in ['propuesta', 'idea'] && noteOf(d.rid, d.nid).uid == request.auth.uid
+                      && exists(/databases/$(database)/documents/admins/$(to)))
+                  || (d.t == 'contesto' && exists(/databases/$(database)/documents/reviews/$(d.rid)/notes/$(d.nid))
+                      && exists(/databases/$(database)/documents/admins/$(to)))
+                )));
+    }
+    match /users/{to}/avisos/{id} {
+      allow read: if signedIn() && request.auth.uid == to;
+      allow update: if signedIn() && request.auth.uid == to
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow delete: if signedIn() && (request.auth.uid == to || resource.data.by == request.auth.uid);
+      allow create: if signedIn() && avisoOk(to, request.resource.data);
+    }
+
     // ---------- Proyectos (solo administradores) ----------
     match /projects/{pid} {
       allow read, write: if isAdmin();

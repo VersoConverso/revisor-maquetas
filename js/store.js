@@ -3,6 +3,7 @@ import { F, db, dref, col, ts, me, track } from './fb.js';
 import { toast, toastUndo } from './util.js';
 import { NUEVO } from './config.js';
 
+import { avisar, avisarAdmins, retirar } from './avisos.js';
 export const store = { hidden: new Set(), rid: null, myName: '', review: null, screens: [], notes: [], shots: new Map(), subs: [], fns: new Set() };
 const emit = () => store.fns.forEach((f) => f());
 export function onChange(fn) { store.fns.add(fn); return () => store.fns.delete(fn); }
@@ -62,6 +63,7 @@ export async function createNote(sid, { tipo, text, pin, strokes }) {
     sid, code: s.code, uid: u.uid, authorName: store.myName || u.name, tipo, text, pin: pin || null, strokes: strokes || '[]',
     status: 'propuesto', votes: {}, rev: s.rev || 1, createdAt: ts(), updatedAt: ts()
   });
+  avisarAdmins({ t: 'propuesta', rid: store.rid, rname: store.review?.name, nid: ref.id, sid, code: s.code, byName: store.myName || u.name, text });
   track('note_create'); return ref.id;
 }
 // Algo nuevo que todavía no tiene maqueta (función nueva o maqueta que falta)
@@ -71,6 +73,7 @@ export async function createIdea({ tipo, title, text, rel }) {
     sid: NUEVO, code: '', uid: u.uid, authorName: store.myName || u.name, tipo, title, rel: rel || '', text: text || '', pin: null, strokes: '[]',
     status: 'propuesto', votes: {}, rev: 1, createdAt: ts(), updatedAt: ts()
   });
+  avisarAdmins({ t: 'idea', rid: store.rid, rname: store.review?.name, nid: ref.id, sid: NUEVO, byName: store.myName || u.name, text: title });
   track('idea_create'); return ref.id;
 }
 export const isIdea = (n) => n.sid === NUEVO;
@@ -95,13 +98,18 @@ export async function setStatusUndoable(n, status, adminNote) {
   const rid = store.rid; const prev = { status: n.status, adminNote: n.adminNote };
   await setStatus(n.id, status, adminNote);
   const added = u_admin() ? await syncFalta(n, status, rid) : null;
+  // Aviso a quien propuso (no se avisa al descartar ni al volver a «propuesto»)
+  const aviso = u_admin() && ['detalle', 'aprobado', 'hecho'].includes(status) && n.uid !== me()?.uid
+    ? avisar(n.uid, { t: status, rid, rname: store.review?.name, nid: n.id, sid: n.sid, code: n.code, byName: me().name, text: status === 'detalle' ? adminNote : (n.title || n.text) })
+    : null;
   toastUndo(added ? 'Aprobada y agregada a «Maquetas que faltan»' : AVISO[status] || 'Listo', async () => {
     await F.updateDoc(dref('reviews', rid, 'notes', n.id),
       adminNote === undefined ? { status: prev.status } : { status: prev.status, adminNote: prev.adminNote ?? F.deleteField() });
     await unsyncFalta(rid, added);
+    const r = await aviso; if (r) retirar(n.id, [r]);
   });
 }
-export const deleteNote = (id) => F.deleteDoc(dref('reviews', store.rid, 'notes', id));
+export const deleteNote = (id) => { retirar(id); return F.deleteDoc(dref('reviews', store.rid, 'notes', id)); };
 // Borrar con «Deshacer»: la propuesta se oculta ya y se borra de verdad a los 7 s (o al salir de la pantalla)
 export function deleteNoteUndoable(n) {
   const rid = store.rid; const at = store.notes.findIndex((x) => x.id === n.id);
@@ -109,7 +117,7 @@ export function deleteNoteUndoable(n) {
   let undone = false; let timer = null;
   const flush = async () => {
     if (undone) return; undone = true; clearTimeout(timer); flushers.delete(flush);
-    try { await F.deleteDoc(dref('reviews', rid, 'notes', n.id)); } catch { toast('No se pudo borrar.', 'err'); }
+    try { await F.deleteDoc(dref('reviews', rid, 'notes', n.id)); retirar(n.id); } catch { toast('No se pudo borrar.', 'err'); }
     store.hidden.delete(n.id);
   };
   flushers.add(flush); timer = setTimeout(flush, 7000);
@@ -126,4 +134,8 @@ export const repliesRef = (nid) => col('reviews', store.rid, 'notes', nid, 'repl
 export async function addReply(nid, text) {
   const u = me();
   await F.addDoc(repliesRef(nid), { uid: u.uid, authorName: store.myName || u.name, text, admin: u.admin, createdAt: ts() });
+  const n = store.notes.find((x) => x.id === nid); if (!n) return;
+  const a = { rid: store.rid, rname: store.review?.name, nid, sid: n.sid, code: n.code, byName: store.myName || u.name, text };
+  if (n.uid !== u.uid) avisar(n.uid, { ...a, t: 'respuesta' });
+  if (!u.admin) avisarAdmins({ ...a, t: 'contesto' });
 }

@@ -80,6 +80,8 @@ reviews/{rid}                     administración y quien entró con el enlace
   hashes/{código}                 huella para detectar cambios (solo administración)
   notes/{id}  replies/{id}        propuestas, votos y respuestas (sid «_nuevo» = idea sin maqueta, con title y rel)
 users/{uid}  joined/{rid}         perfil y revisiones a las que entró
+  avisos/{id}                     avisos de la campana (los escribe quien hizo algo; solo la dueña o el dueño los lee)
+admins/{uid}                      id y nombre de cada administrador (cada uno se anota solo; sirve para avisarles)
 ```
 
 - Las reglas están en `firestore.rules`. Sin enlace no se ve nada. Quien propone solo edita lo suyo mientras no esté aprobado; los votos son de cada quien; el estado y la nota de administración son solo de administración.
@@ -90,6 +92,7 @@ users/{uid}  joined/{rid}         perfil y revisiones a las que entró
 - Las estadísticas registran el tipo de pantalla (p. ej. `r/s`), nunca la dirección completa (que lleva la clave del enlace).
 - Todo texto se muestra con `textContent` (nunca `innerHTML`); hay política CSP en `index.html`.
 - La configuración de Firebase en `js/config.js` es pública por diseño.
+- Avisos (campana, `js/avisos.js`): a la administración, propuesta o idea nueva y respuestas; a quien propuso, le piden detalle, se aprueba o se marca hecha (descartar NO avisa) y le responden; a quienes participaron en otras revisiones del proyecto, revisión nueva (botón en Ajustes, con el enlace para unirse). Las reglas comprueban quién avisa a quién; «Deshacer» quita el aviso. Solo se ven dentro del revisor (y el número en el ícono de la app instalada); avisos en el teléfono con el revisor cerrado necesitarían el plan Blaze.
 
 ## Pruebas
 
@@ -97,7 +100,7 @@ users/{uid}  joined/{rid}         perfil y revisiones a las que entró
 cd tools && npm install            # solo para pruebas y para reconstruir js/vendor
 npx firebase emulators:start --only auth,firestore --project revisor-maquetas   # en la raíz, necesita Java 11+
 NODE_PATH=tools/node_modules node test/rules.test.cjs   # 100 pruebas de reglas
-cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py && python3 e2e.py && python3 pin_test.py && python3 e2e.py && python3 ideas_test.py && python3 e2e.py && python3 rename_test.py   # (undo_test usa la revisión que deja e2e)
+cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py && python3 e2e.py && python3 pin_test.py && python3 e2e.py && python3 ideas_test.py && python3 e2e.py && python3 rename_test.py && python3 e2e.py && python3 avisos_test.py   # (undo_test usa la revisión que deja e2e)
 ```
 
 (`pip install playwright`, Chrome instalado; las pruebas usan `?emu=1` en localhost para hablar con el emulador.)

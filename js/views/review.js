@@ -1,6 +1,7 @@
 import { el, icon, clear, toast, promptSheet } from '../util.js';
 import { me, F, dref } from '../fb.js';
 import { go, topbar, onLeave, accountMenu } from '../app.js';
+import { avisosBtn } from '../avisos.js';
 import { store, openReview, onChange, closeReview, getShot, notesOf, isIdea, isLocked } from '../store.js';
 import { ideaSheet } from '../ideas.js';
 import { noteCard } from '../notecard.js';
@@ -25,7 +26,7 @@ export default async (app, rid) => {
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   let tab = q.get('t') || sessionStorage.getItem('tab:' + rid) || 'maquetas';
   if (!TABS.find((t) => t[0] === tab && (t[2] !== 'admin' || u.admin))) tab = 'maquetas';
-  const head = topbar({ title: rv.name, sub: rv.projectName + (rv.locked ? ' · cerrada, solo lectura' : ''), back: '#/', actions: [accountMenu()] });
+  const head = topbar({ title: rv.name, sub: rv.projectName + (rv.locked ? ' · cerrada, solo lectura' : ''), back: '#/', actions: [avisosBtn(), accountMenu()] });
   const tabs = el('nav', { class: 'tabs', role: 'tablist' });
   const body = el('div', { class: 'page' + (tab === 'maquetas' ? ' wide' : '') });
   app.append(head, tabs, body);

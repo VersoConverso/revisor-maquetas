@@ -5,6 +5,7 @@ import { me } from '../fb.js';
 import { go, topbar, onLeave } from '../app.js';
 import { store, openReview, onChange, getShot, notesOf, screenById, pinNumber, isLocked } from '../store.js';
 import { noteCard } from '../notecard.js';
+import { avisosBtn } from '../avisos.js';
 import { COLORES } from '../config.js';
 import { paintStrokes, parse } from './screen/strokes.js';
 import { pinEl } from './screen/pinshape.js';
@@ -39,7 +40,7 @@ export default async (app, rid, sid) => {
 
   const menuBtn = u.admin ? el('button', { class: 'iconbtn', 'aria-label': 'Más opciones', on: { click: async () => (await import('./screen/adminmenu.js')).adminMenu(C, s) } }, icon('more')) : null;
   app.append(topbar({ title: s.code + ' · ' + s.title, sub: s.section, back: '#/r/' + rid,
-    actions: [el('button', { class: 'iconbtn', 'aria-label': 'Cómo se usa', title: 'Cómo se usa', on: { click: () => C.guide() } }, icon('help')),
+    actions: [avisosBtn(), el('button', { class: 'iconbtn', 'aria-label': 'Cómo se usa', title: 'Cómo se usa', on: { click: () => C.guide() } }, icon('help')),
       prev ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + prev.id, 'aria-label': 'Anterior' }, icon('chevL')) : null,
       next ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + next.id, 'aria-label': 'Siguiente' }, icon('chevR')) : null, menuBtn] }));
 

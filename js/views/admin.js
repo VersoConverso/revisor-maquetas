@@ -2,6 +2,7 @@ import { el, icon, clear, toast, toastUndo, sheet, confirmSheet, promptSheet, co
 import { F, db, dref, col, me, getAllDocs } from '../fb.js';
 import { go } from '../app.js';
 import { store } from '../store.js';
+import { avisar } from '../avisos.js';
 import { noteCard } from '../notecard.js';
 import { ESTADOS } from '../config.js';
 import { buildPrompt, approvedWithReplies, renderAnnotated, imageName } from '../prompt.js';
@@ -79,6 +80,7 @@ export async function ajustes(body, rid) {
       el('div', { class: 'row' },
         el('button', { class: 'btn primary', on: { click: async () => toast((await copyText(link())) ? 'Enlace copiado' : 'No se pudo copiar') } }, icon('copy', 18), 'Copiar enlace'),
         navigator.share ? el('button', { class: 'btn ghost', on: { click: () => navigator.share({ title: 'Revisión: ' + rv.name, text: 'Te invito a revisar las maquetas de ' + rv.projectName, url: link() }).catch(() => {}) } }, icon('share', 18), 'Compartir') : null),
+      el('button', { class: 'btn ghost', on: { click: () => avisarRevision(rv, rid, token) } }, icon('bell', 18), 'Avisar a quienes participaron antes'),
       sw('Enlace activo', 'Si lo apagas, nadie nuevo puede entrar.', rv.shareEnabled, (v) => F.updateDoc(dref('reviews', rid), { shareEnabled: v })),
       el('button', { class: 'link', text: 'Cambiar el enlace (el anterior deja de servir)', on: { click: async () => {
         if (await confirmSheet({ title: '¿Cambiar el enlace?', text: 'Quienes ya entraron conservan su acceso; si quieres, quítalo abajo, en «Quién entró». Los demás necesitarán el nuevo.', ok: 'Cambiar' })) { await F.setDoc(secRef, { token: randomToken() }); location.reload(); } } } })),
@@ -110,4 +112,20 @@ async function deleteReview(rid) {
     for (const c of ['notes', 'screens', 'shots', 'hashes', 'members', 'secret']) await wipe(col('reviews', rid, c));
     await F.deleteDoc(dref('reviews', rid)); toast('Revisión eliminada'); go('#/'); location.reload();
   } catch (e) { console.error(e); toast('No se pudo borrar todo. Intenta de nuevo.', 'err'); }
+}
+
+// Avisa (campana) a quienes entraron a otras revisiones del mismo proyecto, con el enlace para unirse a esta.
+async function avisarRevision(rv, rid, token) {
+  try {
+    const revs = (await getAllDocs(F.query(col('reviews'), F.where('projectId', '==', rv.projectId)))).filter((r) => r.id !== rid);
+    const ya = new Set((await getAllDocs(col('reviews', rid, 'members')).catch(() => [])).map((m) => m.id));
+    const ids = new Set();
+    for (const r of revs) for (const m of await getAllDocs(col('reviews', r.id, 'members')).catch(() => [])) if (!ya.has(m.id) && m.id !== me().uid) ids.add(m.id);
+    if (!ids.size) { toast(revs.length ? 'Todas las personas de las otras revisiones ya están en esta.' : 'Este proyecto no tiene otras revisiones.'); return; }
+    if (!rv.shareEnabled) { toast('Primero activa el enlace.'); return; }
+    if (!(await confirmSheet({ title: '¿Avisar a ' + ids.size + (ids.size === 1 ? ' persona?' : ' personas?'), text: 'Les llega un aviso en la campana con el enlace para entrar a «' + rv.name + '».', ok: 'Avisar' }))) return;
+    const r = await Promise.all([...ids].map((id) => avisar(id, { t: 'revision', rid, rname: rv.name, byName: me().name, text: rv.projectName, link: '#/unirse/' + rid + '/' + token })));
+    const ok = r.filter(Boolean).length;
+    toast(ok === ids.size ? 'Aviso enviado' : `Aviso enviado a ${ok} de ${ids.size}`);
+  } catch (e) { console.error(e); toast('No se pudo avisar.', 'err'); }
 }
