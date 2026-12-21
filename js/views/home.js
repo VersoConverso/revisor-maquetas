@@ -11,7 +11,7 @@ export default async (app) => {
   closeReview();
   if (!u) { go('#/entrar'); return; }
   const page = el('div', { class: 'page' });
-  const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), el('div', { class: 'tb-actions' }, avisosBtn(), accountMenu()));
+  const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), el('div', { class: 'tb-actions' }, u.admin ? el('a', { class: 'iconbtn', href: '#/usuarios', 'aria-label': 'Usuarios', title: 'Usuarios' }, icon('users')) : null, avisosBtn(), accountMenu()));
   app.append(head, page);
   const ib = installBlock(); if (ib) page.prepend(ib);
   if (u.pendingAdmin) page.append(el('div', { class: 'note warn' },
@@ -32,9 +32,7 @@ async function adminHome(page) {
     getAllDocs(F.query(col('reviews'), F.orderBy('createdAt', 'desc')))
   ]);
   page.append(el('div', { class: 'row between' }, el('h2', { text: 'Proyectos' }),
-    el('div', { class: 'row' },
-      el('a', { class: 'btn ghost', href: '#/usuarios' }, icon('users', 18), 'Usuarios'),
-      el('button', { class: 'btn primary', on: { click: () => newProject() } }, icon('plus', 18), 'Proyecto'))));
+    el('button', { class: 'btn primary', on: { click: () => newProject() } }, icon('plus', 18), 'Proyecto')));
   if (!projects.length) {
     page.append(el('div', { class: 'empty' }, icon('grid', 28), el('p', { text: 'Crea tu primer proyecto.' }),
       el('p', { class: 'muted', text: 'Un proyecto es una app (por ejemplo, «Conexiones de la Biblia»). Dentro van las revisiones por versión.' })));
