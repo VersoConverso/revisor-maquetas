@@ -66,6 +66,14 @@ const ok = (n, p) => t(n, p, true), no = (n, p) => t(n, p, false);
   await no('lee el perfil de otra persona', () => getDoc(doc(m1, 'users/m2')));
   await no('perfil con un correo que no es el suyo', () => setDoc(doc(m1, 'users/m1'), { name: 'M1', email: 'isperval@gmail.com', updatedAt: serverTimestamp() }));
   await no('perfil con nombre enorme', () => setDoc(doc(m1, 'users/m1'), { name: 'x'.repeat(61), email: '', updatedAt: serverTimestamp() }));
+  await ok('guarda sus ajustes', () => setDoc(doc(m1, 'users/m1/ajustes/app'), { ayudas: false, tema: 'oscuro', updatedAt: serverTimestamp() }));
+  await ok('cambia un ajuste y conserva los demás', () => setDoc(doc(m1, 'users/m1/ajustes/app'), { color: '#D6222E', updatedAt: serverTimestamp() }, { merge: true }));
+  await ok('lee sus ajustes', () => getDoc(doc(m1, 'users/m1/ajustes/app')));
+  await no('lee los ajustes de otra persona', () => getDoc(doc(m2, 'users/m1/ajustes/app')));
+  await no('cambia los ajustes de otra persona', () => setDoc(doc(m2, 'users/m1/ajustes/app'), { ayudas: true, updatedAt: serverTimestamp() }));
+  await no('ajuste desconocido', () => setDoc(doc(m1, 'users/m1/ajustes/app'), { otro: 1, updatedAt: serverTimestamp() }));
+  await no('apariencia inválida', () => setDoc(doc(m1, 'users/m1/ajustes/app'), { tema: 'x', updatedAt: serverTimestamp() }));
+  await no('otro documento de ajustes', () => setDoc(doc(m1, 'users/m1/ajustes/otro'), { ayudas: true, updatedAt: serverTimestamp() }));
   await ok('lee y escribe su perfil', () => setDoc(doc(m1, 'users/m1'), { name: 'M1', email: '', updatedAt: serverTimestamp() }));
   // --- integrantes ---
   await ok('integrante lee maquetas, imágenes y notas', async () => { await getDoc(doc(m1, 'reviews/R1/screens/L1')); await getDoc(doc(m1, 'reviews/R1/shots/L1')); await getDocs(collection(m1, 'reviews/R1/notes')); });

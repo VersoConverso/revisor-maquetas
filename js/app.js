@@ -1,6 +1,7 @@
 import { el, $, clear, icon, toast } from './util.js';
 import { state, onAuth, me, auth, F, pageView } from './fb.js';
 import { APP_NAME } from './config.js';
+import './prefs.js';
 
 const routes = [];
 // kind = nombre de la pantalla para las estadísticas, sin ids ni enlaces (p. ej. /r/:rid/s/:sid → r/s)

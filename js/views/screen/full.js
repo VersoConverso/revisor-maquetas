@@ -3,6 +3,7 @@
 import { el, icon, clear, toast } from '../../util.js';
 import { onLeave } from '../../app.js';
 import { store, getShot, notesOf, pinNumber } from '../../store.js';
+import { pref, setPref } from '../../prefs.js';
 import { paintStrokes, parse } from './strokes.js';
 import { pinEl } from './pinshape.js';
 
@@ -72,5 +73,5 @@ export function openFull(C) {
   onLeave(() => close(false));
   document.body.append(box); controls(false); show(i);
   box.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); // en iPhone no existe: queda sobre toda la página
-  if (!localStorage.getItem('rm-full')) { try { localStorage.setItem('rm-full', '1'); } catch {} const h = el('div', { class: 'full-hint', text: 'Toca la pantalla para ver los controles' }); box.append(h); setTimeout(() => h.remove(), 2800); }
+  if (!pref('pantalla')) { setPref('pantalla', true); const h = el('div', { class: 'full-hint', text: 'Toca la pantalla para ver los controles' }); box.append(h); setTimeout(() => h.remove(), 2800); }
 }

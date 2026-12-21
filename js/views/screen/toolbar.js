@@ -1,8 +1,9 @@
 // Barra de herramientas de abajo, deslizar entre maquetas (orillas, recuadro de ayuda y teclado)
-import { el, icon, clear, confirmSheet } from '../../util.js';
+import { el, icon, clear, confirmSheet, toast } from '../../util.js';
 import { onLeave } from '../../app.js';
 import { isLocked } from '../../store.js';
 import { COLORES } from '../../config.js';
+import { pref, setPref, onPrefs } from '../../prefs.js';
 
 const HINTS = {
   ver: 'Desliza para recorrer la maqueta. Elige otra herramienta para marcar.',
@@ -26,7 +27,7 @@ export function setupToolbar(C) {
     const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'msg', 'Comentar aquí'), t('pencil', 'pencil', 'Dibujar'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
     const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', C.undo, !S.hist.length), a('redo', 'Rehacer', C.redo, !S.redo.length), el('span', { class: 'toolsep' }), C.zoomEl, el('span', { class: 'toolsep' }),
       a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; C.draw(); C.paintToolbar(); }, false, S.showMarks));
-    const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; C.paintToolbar(); } } }))) : null;
+    const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; setPref('color', c); C.paintToolbar(); } } }))) : null;
     let parts;
     if (S.composing) {
       // Proponer en un solo paso: la caja del comentario va aquí abajo, la maqueta (y su pin) siguen a la vista
@@ -36,7 +37,8 @@ export function setupToolbar(C) {
     } else {
       // El recuadro de la ayuda también sirve para pasar de maqueta: se desliza a izquierda o derecha
       const hint = S.mode === 'ver' && C.hasDraft() ? 'Cuando termines, toca «Guardar propuesta»' : HINTS[S.mode];
-      const hintEl = el('div', { class: 'hint', text: hint });
+      const hintEl = el('div', { class: 'hint has-x' },
+        el('button', { class: 'hint-x', 'aria-label': 'Ocultar las ayudas', on: { click: async () => { toast('Ayudas ocultas. Vuelve a mostrarlas en «Mi cuenta».'); await setPref('ayudas', false); } } }, icon('x', 18)), el('span', { text: hint }));
       let hs = null;
       hintEl.addEventListener('pointerdown', (e) => { hs = { x: e.clientX, y: e.clientY }; });
       hintEl.addEventListener('pointercancel', () => { hs = null; });
@@ -45,7 +47,7 @@ export function setupToolbar(C) {
         if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
         C.goTo(dx < 0 ? next : prev);
       });
-      parts = [hintEl, rowA, rowB, colors,
+      parts = [pref('ayudas') ? hintEl : null, rowA, rowB, colors,
         el('button', { class: 'btn primary block', on: { click: () => C.compose() } }, icon(C.hasDraft() ? 'check' : 'plus', 18), C.hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta')];
     }
     toolbar.append(...parts.filter(Boolean));
@@ -57,6 +59,9 @@ export function setupToolbar(C) {
       if (b('Deshacer')) { b('Deshacer').disabled = !S.hist.length; b('Rehacer').disabled = !S.redo.length; } return;
     }
     C.paintToolbar(); };
+
+  let shown = pref('ayudas');
+  onLeave(onPrefs(() => { if (shown !== pref('ayudas')) { shown = pref('ayudas'); C.repaint(); } }));
 
   // Deslizar desde las orillas de la pantalla (solo con «Mover») pasa a la maqueta anterior o siguiente
   const edges = ['l', 'r'].map((side) => {

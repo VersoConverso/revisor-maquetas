@@ -12,6 +12,7 @@ import { pinEl } from './screen/pinshape.js';
 import { setupZoom } from './screen/zoom.js';
 import { setupPins } from './screen/pins.js';
 import { setupTools } from './screen/tools.js';
+import { pref, setPref, prefsReady } from '../prefs.js';
 import { setupToolbar } from './screen/toolbar.js';
 import { setupCompose } from './screen/compose.js';
 import { setupTyping } from './screen/typing.js';
@@ -28,7 +29,7 @@ export default async (app, rid, sid) => {
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const openR = q.get('r') ? q.get('n') : null; // aviso de respuesta: abre las respuestas de esa propuesta
-  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, z: 0, fit: true, cur: null, hist: [], redo: [], composing: false,
+  const S = { mode: 'ver', color: COLORES.includes(pref('color')) ? pref('color') : COLORES[0], sel: q.get('n') || null, showMarks: true, z: 0, fit: true, cur: null, hist: [], redo: [], composing: false,
     draft: { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] } };
 
   const img = el('img', { alt: 'Maqueta ' + s.code, draggable: false });
@@ -111,7 +112,11 @@ export default async (app, rid, sid) => {
     for (const n of ns) notesBox.append(noteCard(n, { selected: S.sel === n.id, onSelect: (x) => select(x.id), onEdit: (x) => C.edit(x), openReplies: n.id === openR }));
   }
 
-  if (!isLocked() && !localStorage.getItem('rm-guia')) { try { localStorage.setItem('rm-guia', '1'); } catch {} C.guide(); }
+  // La guía sale una sola vez por cuenta, no en cada dispositivo
+  if (!isLocked() && !localStorage.getItem('rm-guia')) prefsReady().then(() => {
+    if (!stageWrap.isConnected) return; try { localStorage.setItem('rm-guia', '1'); } catch {}
+    if (!pref('guia')) { setPref('guia', true); C.guide(); }
+  });
 
   document.body.classList.add('has-tb'); onLeave(() => document.body.classList.remove('has-tb'));
   const onLink = (e) => { if (e.target.closest?.('a[href^="#/r/' + rid + '/s/"]')) C.keepZoom(); };

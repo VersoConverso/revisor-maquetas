@@ -93,6 +93,18 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'email', 'updatedAt'])
         && shortStr(request.resource.data.name, 60)
         && request.resource.data.get('email', '') == request.auth.token.get('email', '');
+      // Ajustes personales («Mi cuenta»): solo los ve y los cambia su dueño
+      match /ajustes/{doc} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid && doc == 'app'
+          && request.resource.data.keys().hasOnly(['ayudas', 'tema', 'color', 'guia', 'pantalla', 'updatedAt'])
+          && request.resource.data.get('ayudas', true) is bool
+          && request.resource.data.get('guia', true) is bool
+          && request.resource.data.get('pantalla', true) is bool
+          && request.resource.data.get('tema', 'auto') in ['auto', 'claro', 'oscuro']
+          && shortStr(request.resource.data.get('color', ''), 9)
+          && request.resource.data.updatedAt == request.time;
+      }
       match /joined/{rid} {
         allow read, delete: if (signedIn() && request.auth.uid == uid) || isAdmin();
         // La administración la crea al asignar la revisión desde «Usuarios»
