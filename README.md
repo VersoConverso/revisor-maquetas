@@ -11,6 +11,7 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 - **Entrar**: solo con **Google**, también quien recibe un enlace de invitación (no se necesita cuenta de Claude).
 - **Maquetas** por sección, con buscador, filtros y etiqueta «Cambió» cuando una versión nueva trae una imagen distinta.
 - **Proponer cambios** sobre cada maqueta: pin numerado, lápiz, resaltador, borrador (4 colores), ampliar, y un texto con tipo (Cambiar, Quitar, Agregar, Pregunta).
+- **Proponer algo nuevo** (pestaña Propuestas), para lo que todavía no tiene maqueta: «Función nueva» o «Falta una maqueta», con título, descripción y maquetas relacionadas. Pasa por la misma aprobación; al aprobar «Falta una maqueta» se agrega a «Maquetas que faltan», y lo aprobado va al mensaje para Claude en la sección «Ideas nuevas».
 - **Votos** (de acuerdo / no) y **respuestas** en cada propuesta.
 - **Administración** (solo las cuentas de `js/config.js` y `firestore.rules`, con el correo verificado): aprobar, descartar, pedir más detalle, marcar como hecha; ver quién entró; cerrar la revisión (solo lectura); cambiar o apagar el enlace.
 - **Mensaje para Claude**: con lo aprobado, arma el texto (con lugar de cada pin y trazos, votos y notas), instrucciones base del proyecto editables, y un `.zip` con las **capturas anotadas** (pines y trazos dibujados) para adjuntar.
@@ -77,7 +78,7 @@ reviews/{rid}                     administración y quien entró con el enlace
   screens/{código}                datos y miniatura de cada maqueta
   shots/{código}                  imagen completa (se pide una por una)
   hashes/{código}                 huella para detectar cambios (solo administración)
-  notes/{id}  replies/{id}        propuestas, votos y respuestas
+  notes/{id}  replies/{id}        propuestas, votos y respuestas (sid «_nuevo» = idea sin maqueta, con title y rel)
 users/{uid}  joined/{rid}         perfil y revisiones a las que entró
 ```
 
@@ -96,7 +97,7 @@ users/{uid}  joined/{rid}         perfil y revisiones a las que entró
 cd tools && npm install            # solo para pruebas y para reconstruir js/vendor
 npx firebase emulators:start --only auth,firestore --project revisor-maquetas   # en la raíz, necesita Java 11+
 NODE_PATH=tools/node_modules node test/rules.test.cjs   # 100 pruebas de reglas
-cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py   # (undo_test usa la revisión que deja e2e)
+cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py && python3 e2e.py && python3 ideas_test.py   # (undo_test usa la revisión que deja e2e)
 ```
 
 (`pip install playwright`, Chrome instalado; las pruebas usan `?emu=1` en localhost para hablar con el emulador.)

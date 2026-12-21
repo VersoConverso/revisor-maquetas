@@ -39,6 +39,22 @@ service cloud.firestore {
         && p.x is number && p.y is number && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1);
     }
 
+    // Propuesta de algo nuevo, sin maqueta (sid «_nuevo»): función nueva o maqueta que falta
+    function isIdea(d) {
+      return d.sid == '_nuevo' && d.code == ''
+        && d.tipo in ['funcion', 'falta']
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.get('rel', '') is string && d.get('rel', '').size() <= 200
+        && d.pin == null && d.strokes == '[]';
+    }
+    // Propuesta sobre una maqueta que existe en la revisión
+    function isScreenNote(rid, d) {
+      return d.sid != '_nuevo'
+        && d.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta']
+        && !d.keys().hasAny(['title', 'rel'])
+        && exists(/databases/$(database)/documents/reviews/$(rid)/screens/$(d.sid));
+    }
+
     // ---------- Perfil propio ----------
     match /users/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
@@ -114,13 +130,12 @@ service cloud.firestore {
 
         allow create: if (isAdmin() || isMember(rid)) && reviewOpen(rid)
           && request.resource.data.keys().hasOnly(
-               ['sid', 'code', 'uid', 'authorName', 'tipo', 'text', 'pin', 'strokes', 'status', 'votes', 'rev', 'createdAt', 'updatedAt'])
+               ['sid', 'code', 'uid', 'authorName', 'tipo', 'title', 'rel', 'text', 'pin', 'strokes', 'status', 'votes', 'rev', 'createdAt', 'updatedAt'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.status == 'propuesto'
           && request.resource.data.sid is string && request.resource.data.sid.size() <= 80
           && request.resource.data.code is string && request.resource.data.code.size() <= 20
           && ownName(rid, request.resource.data.authorName)
-          && request.resource.data.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta']
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
           && request.resource.data.strokes is string && request.resource.data.strokes.size() <= 60000
           && request.resource.data.votes is map && request.resource.data.votes.size() == 0
@@ -128,7 +143,7 @@ service cloud.firestore {
           && request.resource.data.rev is int
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time
-          && exists(/databases/$(database)/documents/reviews/$(rid)/screens/$(request.resource.data.sid));
+          && (isIdea(request.resource.data) || isScreenNote(rid, request.resource.data));
 
         allow update: if
           // administración: estado, comentario y texto; nunca autor, maqueta ni fecha de creación
@@ -139,8 +154,9 @@ service cloud.firestore {
           // la autora o el autor edita lo suyo mientras no esté aprobado ni cerrado
           || (isMember(rid) && reviewOpen(rid) && resource.data.uid == request.auth.uid
             && resource.data.status in ['propuesto', 'detalle']
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tipo', 'text', 'pin', 'strokes', 'updatedAt'])
-            && request.resource.data.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tipo', 'title', 'rel', 'text', 'pin', 'strokes', 'updatedAt'])
+            && (resource.data.sid == '_nuevo' ? isIdea(request.resource.data)
+                : (request.resource.data.tipo in ['cambiar', 'quitar', 'agregar', 'pregunta'] && !request.resource.data.keys().hasAny(['title', 'rel'])))
             && request.resource.data.text is string && request.resource.data.text.size() <= 2000
             && request.resource.data.strokes is string && request.resource.data.strokes.size() <= 60000
             && validPin(request.resource.data.pin)

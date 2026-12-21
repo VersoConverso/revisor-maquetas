@@ -1,6 +1,7 @@
 // Datos de la revisión abierta: revisión, maquetas y notas en vivo; imágenes bajo demanda.
 import { F, db, dref, col, ts, me, track } from './fb.js';
 import { toast, toastUndo } from './util.js';
+import { NUEVO } from './config.js';
 
 export const store = { hidden: new Set(), rid: null, myName: '', review: null, screens: [], notes: [], shots: new Map(), subs: [], fns: new Set() };
 const emit = () => store.fns.forEach((f) => f());
@@ -63,15 +64,42 @@ export async function createNote(sid, { tipo, text, pin, strokes }) {
   });
   track('note_create'); return ref.id;
 }
+// Algo nuevo que todavía no tiene maqueta (función nueva o maqueta que falta)
+export async function createIdea({ tipo, title, text, rel }) {
+  const u = me();
+  const ref = await F.addDoc(col('reviews', store.rid, 'notes'), {
+    sid: NUEVO, code: '', uid: u.uid, authorName: store.myName || u.name, tipo, title, rel: rel || '', text: text || '', pin: null, strokes: '[]',
+    status: 'propuesto', votes: {}, rev: 1, createdAt: ts(), updatedAt: ts()
+  });
+  track('idea_create'); return ref.id;
+}
+export const isIdea = (n) => n.sid === NUEVO;
+// Al aprobar «Falta una maqueta», su título entra a la lista de maquetas que faltan (y sale si se deshace)
+async function syncFalta(n, status, rid) {
+  if (!isIdea(n) || n.tipo !== 'falta' || status !== 'aprobado' || !n.title) return null;
+  const t = n.title.slice(0, 100); const list = store.review?.faltan || [];
+  if (list.includes(t) || list.length >= 60) return null;
+  await F.updateDoc(dref('reviews', rid), { faltan: [...list, t] }).catch(() => {});
+  return t;
+}
+async function unsyncFalta(rid, t) {
+  if (!t) return; const list = store.review?.faltan || [];
+  await F.updateDoc(dref('reviews', rid), { faltan: list.filter((x) => x !== t) }).catch(() => {});
+}
 export const updateNote = (id, data) => F.updateDoc(dref('reviews', store.rid, 'notes', id), { ...data, updatedAt: ts() });
 export const setStatus = (id, status, adminNote) => F.updateDoc(dref('reviews', store.rid, 'notes', id), adminNote === undefined ? { status } : { status, adminNote });
+const u_admin = () => !!me()?.admin;
 const AVISO = { aprobado: 'Propuesta aprobada', descartado: 'Propuesta descartada', detalle: 'Pedimos más detalle', hecho: 'Marcada como hecha', propuesto: 'Vuelve a «Por revisar»' };
 // Cambiar el estado con «Deshacer» (vuelve al estado y a la nota anteriores)
 export async function setStatusUndoable(n, status, adminNote) {
   const rid = store.rid; const prev = { status: n.status, adminNote: n.adminNote };
   await setStatus(n.id, status, adminNote);
-  toastUndo(AVISO[status] || 'Listo', () => F.updateDoc(dref('reviews', rid, 'notes', n.id),
-    adminNote === undefined ? { status: prev.status } : { status: prev.status, adminNote: prev.adminNote ?? F.deleteField() }));
+  const added = u_admin() ? await syncFalta(n, status, rid) : null;
+  toastUndo(added ? 'Aprobada y agregada a «Maquetas que faltan»' : AVISO[status] || 'Listo', async () => {
+    await F.updateDoc(dref('reviews', rid, 'notes', n.id),
+      adminNote === undefined ? { status: prev.status } : { status: prev.status, adminNote: prev.adminNote ?? F.deleteField() });
+    await unsyncFalta(rid, added);
+  });
 }
 export const deleteNote = (id) => F.deleteDoc(dref('reviews', store.rid, 'notes', id));
 // Borrar con «Deshacer»: la propuesta se oculta ya y se borra de verdad a los 7 s (o al salir de la pantalla)

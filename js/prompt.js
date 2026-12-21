@@ -1,7 +1,7 @@
 // Arma el mensaje para Claude con las propuestas aprobadas y las capturas anotadas.
 import { F, db, dref, col, getAllDocs } from './fb.js';
 import { store, getShot, pinNumber, score } from './store.js';
-import { TIPOS } from './config.js';
+import { TIPOS, TIPOS_NUEVO, NUEVO } from './config.js';
 import { loadImage, canvasToBlob } from './util.js';
 import { paintStrokes } from './views/screen.js';
 
@@ -31,7 +31,8 @@ export function buildPrompt({ header, notes }) {
   const bySid = new Map();
   for (const n of notes) { if (!bySid.has(n.sid)) bySid.set(n.sid, []); bySid.get(n.sid).push(n); }
   const order = store.screens.filter((s) => bySid.has(s.id));
-  if (!order.length) L.push('_No hay propuestas aprobadas todavía._');
+  const ideas = notes.filter((n) => n.sid === NUEVO);
+  if (!order.length && !ideas.length) L.push('_No hay propuestas aprobadas todavía._');
   for (const s of order) {
     const ns = bySid.get(s.id);
     L.push(`## ${s.code} · ${s.title}${s.section ? ' (' + s.section + ')' : ''}`);
@@ -44,15 +45,31 @@ export function buildPrompt({ header, notes }) {
       if (n.pin) where.push(`pin ${pinNumber(n)}: ${place(n.pin)}`);
       const k = strokesOf(n).length; if (k) where.push(`${k} ${k === 1 ? 'trazo dibujado' : 'trazos dibujados'}`);
       if (where.length) L.push(`   - Lugar: ${where.join('; ')}.`);
-      const up = Object.values(n.votes || {}).filter((x) => x > 0).length, down = Object.values(n.votes || {}).filter((x) => x < 0).length;
-      L.push(`   - Propone: ${n.authorName}${up || down ? ` (${up} a favor, ${down} en contra)` : ''}.`);
-      if (n.adminNote) L.push(`   - Nota de administración: ${q(n.adminNote)}`);
-      for (const r of n.replies || []) L.push(`   - Respuesta de ${r.authorName}${r.admin ? ' (administración)' : ''}: ${q(r.text)}`);
+      extra(L, n);
+    });
+    L.push('');
+  }
+  if (ideas.length) {
+    L.push('## Ideas nuevas (todavía sin maqueta)',
+      'Para cada una, propón cómo se vería y haz la maqueta nueva con los mismos criterios de diseño. Si choca con algo que ya existe, avísame antes.');
+    ideas.forEach((n, i) => {
+      L.push(`${i + 1}. [${TIPOS_NUEVO[n.tipo] || 'Idea'}] ${q(n.title || '')}`);
+      if (n.text) L.push(`   - Descripción: ${q(n.text)}`);
+      if (n.rel) L.push(`   - Maquetas relacionadas: ${q(n.rel)}`);
+      extra(L, n);
     });
     L.push('');
   }
   L.push('Al terminar, dime qué maquetas cambiaste y si algún punto choca con los criterios de diseño.');
   return L.join('\n');
+}
+
+// Votos, nota de administración y respuestas de una propuesta
+function extra(L, n) {
+  const up = Object.values(n.votes || {}).filter((x) => x > 0).length, down = Object.values(n.votes || {}).filter((x) => x < 0).length;
+  L.push(`   - Propone: ${n.authorName}${up || down ? ` (${up} a favor, ${down} en contra)` : ''}.`);
+  if (n.adminNote) L.push(`   - Nota de administración: ${q(n.adminNote)}`);
+  for (const r of n.replies || []) L.push(`   - Respuesta de ${r.authorName}${r.admin ? ' (administración)' : ''}: ${q(r.text)}`);
 }
 
 // Maqueta con pines y trazos de las propuestas indicadas, como PNG

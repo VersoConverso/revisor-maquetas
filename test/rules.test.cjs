@@ -109,6 +109,28 @@ const ok = (n, p) => t(n, p, true), no = (n, p) => t(n, p, false);
   await ok('quita su voto', () => updateDoc(doc(m2, 'reviews/R1/notes/N1'), { 'votes.m2': deleteField() }));
   await no('vota en revisión cerrada', () => updateDoc(doc(m2, 'reviews/RL/notes/NL'), { 'votes.m2': 1 }));
   await ok('borra su propuesta', () => deleteDoc(doc(m1, 'reviews/R1/notes/C1')));
+  // --- ideas nuevas (sin maqueta) ---
+  const idea = (o = {}) => note({ sid: '_nuevo', code: '', tipo: 'funcion', title: 'Compartir como imagen', rel: 'L1', text: 'Sería útil', pin: null, strokes: '[]', ...o });
+  await ok('propone una función nueva', () => setDoc(doc(m1, 'reviews/R1/notes/I1'), idea()));
+  await ok('propone una maqueta que falta, sin relacionadas', () => setDoc(doc(m1, 'reviews/R1/notes/I2'), (({ rel, ...x }) => x)(idea({ tipo: 'falta', title: 'Ajustes de avisos' }))));
+  await no('idea sin título', () => setDoc(doc(m1, 'reviews/R1/notes/I3'), idea({ title: '' })));
+  await no('idea con título enorme', () => setDoc(doc(m1, 'reviews/R1/notes/I4'), idea({ title: 'x'.repeat(121) })));
+  await no('idea con tipo de maqueta (cambiar)', () => setDoc(doc(m1, 'reviews/R1/notes/I5'), idea({ tipo: 'cambiar' })));
+  await no('idea con pin', () => setDoc(doc(m1, 'reviews/R1/notes/I6'), idea({ pin: { x: .1, y: .1 } })));
+  await no('idea con trazos', () => setDoc(doc(m1, 'reviews/R1/notes/I7'), idea({ strokes: '[{"p":[]}]' })));
+  await no('idea con relacionadas enormes', () => setDoc(doc(m1, 'reviews/R1/notes/I8'), idea({ rel: 'x'.repeat(201) })));
+  await no('idea ya aprobada', () => setDoc(doc(m1, 'reviews/R1/notes/I9'), idea({ status: 'aprobado' })));
+  await no('idea firmada con otro nombre', () => setDoc(doc(m1, 'reviews/R1/notes/I10'), idea({ authorName: 'Ismael' })));
+  await no('idea en revisión cerrada', () => setDoc(doc(m1, 'reviews/RL/notes/I1'), idea()));
+  await no('propuesta de maqueta con título (campo de idea)', () => setDoc(doc(m1, 'reviews/R1/notes/I11'), note({ title: 'x' })));
+  await no('propuesta de maqueta con tipo de idea', () => setDoc(doc(m1, 'reviews/R1/notes/I12'), note({ tipo: 'funcion' })));
+  await ok('edita su idea (título y relacionadas)', () => updateDoc(doc(m1, 'reviews/R1/notes/I1'), { title: 'Otra', rel: 'L1, E1', tipo: 'falta', updatedAt: serverTimestamp() }));
+  await no('edita su idea con tipo de maqueta', () => updateDoc(doc(m1, 'reviews/R1/notes/I1'), { tipo: 'cambiar', updatedAt: serverTimestamp() }));
+  await no('edita su idea dejando el título vacío', () => updateDoc(doc(m1, 'reviews/R1/notes/I1'), { title: '', updatedAt: serverTimestamp() }));
+  await no('agrega título a una propuesta de maqueta', () => updateDoc(doc(m1, 'reviews/R1/notes/N1'), { title: 'x', updatedAt: serverTimestamp() }));
+  await no('edita la idea de otra persona', () => updateDoc(doc(m2, 'reviews/R1/notes/I1'), { title: 'robada', updatedAt: serverTimestamp() }));
+  await ok('otra persona vota la idea', () => updateDoc(doc(m2, 'reviews/R1/notes/I1'), { 'votes.m2': 1 }));
+  await ok('admin aprueba la idea', () => updateDoc(doc(adm, 'reviews/R1/notes/I2'), { status: 'aprobado' }));
   await no('borra la de otra persona', () => deleteDoc(doc(m1, 'reviews/R1/notes/N2')));
   await no('borra su propuesta ya aprobada', () => deleteDoc(doc(m1, 'reviews/R1/notes/NA')));
   // --- respuestas ---

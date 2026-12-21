@@ -14,6 +14,10 @@ export const ADMIN_EMAILS = ['isperval@gmail.com', 'aclarasiones@gmail.com'];
 
 export const APP_NAME = 'Revisor de maquetas';
 export const TIPOS = { cambiar: 'Cambiar', quitar: 'Quitar', agregar: 'Agregar', pregunta: 'Pregunta' };
+// Propuestas de algo nuevo, sin maqueta: se guardan con sid NUEVO
+export const NUEVO = '_nuevo';
+export const TIPOS_NUEVO = { funcion: 'Función nueva', falta: 'Falta una maqueta' };
+export const tipoLabel = (t) => TIPOS[t] || TIPOS_NUEVO[t] || 'Cambiar';
 export const ESTADOS = {
   propuesto: 'Propuesto', aprobado: 'Aprobado', descartado: 'Descartado', detalle: 'Falta detalle', hecho: 'Hecho'
 };

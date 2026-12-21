@@ -15,7 +15,7 @@ export function revisar(body, st) {
   clear(chips).append(...KS.map(([k, l]) => el('button', { class: 'chip' + (st.rv === k ? ' on' : ''), text: l + (k === 'todas' ? '' : ' (' + count(k) + ')'),
     on: { click: () => { st.rv = k; revisar(clear(body), st); } } })));
   const order = new Map(store.screens.map((s, i) => [s.id, i]));
-  const ns = store.notes.filter((n) => st.rv === 'todas' || n.status === st.rv).sort((a, b) => (order.get(a.sid) ?? 0) - (order.get(b.sid) ?? 0));
+  const ns = store.notes.filter((n) => st.rv === 'todas' || n.status === st.rv).sort((a, b) => (order.get(a.sid) ?? 1e9) - (order.get(b.sid) ?? 1e9)); // las ideas nuevas (sin maqueta) al final
   if (!ns.length) list.append(el('div', { class: 'empty' }, icon('check', 28), el('p', { text: st.rv === 'propuesto' ? '¡Todo revisado! No hay propuestas esperando.' : 'No hay propuestas en este estado.' })));
   else list.append(...ns.map((n) => noteCard(n, { showScreen: true })));
   body.append(el('p', { class: 'muted', text: 'Aprueba lo que quieres que entre en el mensaje para Claude. Lo descartado o sin revisar no se incluye.' }), chips, list,

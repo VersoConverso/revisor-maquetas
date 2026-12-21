@@ -1,24 +1,27 @@
-import { el, icon, toast, confirmSheet, promptSheet, fmtDate, clear } from './util.js';
+import { el, icon, toast, confirmSheet, promptSheet, fmtDate, clear, linkCodes } from './util.js';
 import { F, me, getAllDocs } from './fb.js';
-import { store, pinNumber, score, setStatusUndoable, deleteNoteUndoable, vote, addReply, repliesRef, isLocked, screenById } from './store.js';
-import { TIPOS, ESTADOS } from './config.js';
+import { store, pinNumber, score, setStatusUndoable, deleteNoteUndoable, vote, addReply, repliesRef, isLocked, screenById, isIdea } from './store.js';
+import { ESTADOS, tipoLabel } from './config.js';
+import { ideaSheet } from './ideas.js';
 
 export function hasMarks(n) { try { return JSON.parse(n.strokes || '[]').length > 0; } catch { return false; } }
 
 // Tarjeta de una propuesta. opts: {showScreen, selected, onSelect, onEdit}
 export function noteCard(n, opts = {}) {
   const u = me(); const mine = u && n.uid === u.uid; const locked = isLocked();
-  const s = screenById(n.sid); const pn = n.pin ? pinNumber(n) : 0;
+  const idea = isIdea(n); const s = idea ? null : screenById(n.sid); const pn = n.pin ? pinNumber(n) : 0;
   const changedSince = s && (s.rev || 1) > (n.rev || 1);
   const card = el('article', { class: 'nitem' + (opts.selected ? ' sel' : ''), 'data-id': n.id });
   card.append(el('div', { class: 'nhead' },
     pn ? el('span', { class: 'pinno', text: pn }) : null,
-    opts.showScreen ? el('a', { class: 'strong', href: '#/r/' + store.rid + '/s/' + n.sid + '?n=' + n.id, text: n.code + (s ? ' · ' + s.title : '') }) : null,
-    el('span', { class: 'strong', text: TIPOS[n.tipo] || 'Cambiar' }),
+    idea ? el('span', { class: 'idea-tag' }, icon('plus', 14), 'Idea nueva') : opts.showScreen ? el('a', { class: 'strong', href: '#/r/' + store.rid + '/s/' + n.sid + '?n=' + n.id, text: n.code + (s ? ' · ' + s.title : '') }) : null,
+    el('span', { class: 'strong', text: tipoLabel(n.tipo) }),
     el('span', { text: '· ' + n.authorName }),
     el('span', { text: fmtDate(n.createdAt) }),
     el('span', { class: 'pill ' + n.status, text: ESTADOS[n.status] || n.status })));
+  if (idea && n.title) card.append(el('div', { class: 'ntitle', text: n.title }));
   if (n.text) card.append(el('div', { class: 'ntext', text: n.text }));
+  if (idea && n.rel) card.append(el('div', { class: 'muted small' }, 'Maquetas relacionadas: ', ...linkCodes(n.rel, store.screens, store.rid)));
   if (hasMarks(n) && !opts.showScreen) card.append(el('div', { class: 'muted small' }, icon('pencil', 14), ' Tiene trazos sobre la maqueta'));
   if (changedSince) card.append(el('div', { class: 'note warn small' }, 'La maqueta cambió después de esta propuesta. Revisa que todavía aplique.'));
   if (n.adminNote) card.append(el('div', { class: 'admnote' }, el('div', { class: 'muted small', text: 'Administración' }), n.adminNote));
@@ -33,7 +36,8 @@ export function noteCard(n, opts = {}) {
   const rbox = el('div', { class: 'stack' });
   bar.append(el('button', { class: 'votebtn', on: { click: () => toggleReplies(n, rbox) } }, icon('msg', 16), 'Responder'));
   if (mine && !locked && ['propuesto', 'detalle'].includes(n.status)) {
-    if (opts.onEdit) bar.append(el('button', { class: 'votebtn', on: { click: () => opts.onEdit(n) } }, icon('pencil', 16), 'Editar'));
+    const onEdit = idea ? () => ideaSheet(n) : opts.onEdit;
+    if (onEdit) bar.append(el('button', { class: 'votebtn', on: { click: () => onEdit(n) } }, icon('pencil', 16), 'Editar'));
   }
   if ((mine && !locked && ['propuesto', 'detalle', 'descartado'].includes(n.status)) || u?.admin) {
     bar.append(el('button', { class: 'votebtn', 'aria-label': 'Borrar propuesta', on: { click: async () => {

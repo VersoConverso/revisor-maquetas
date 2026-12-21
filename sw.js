@@ -1,9 +1,9 @@
 // Service worker: guarda la cubierta de la app para abrirla sin conexión.
 // Nunca guarda datos de Firebase ni de Google: esas peticiones pasan de largo.
-const VERSION = 'revisor-v2';
+const VERSION = 'revisor-v3';
 const SHELL = ['./', 'index.html', 'privacidad.html', 'manifest.webmanifest', 'icon.svg',
   'css/app.css', 'js/main.js', 'js/app.js', 'js/config.js', 'js/fb.js', 'js/util.js', 'js/store.js', 'js/notecard.js',
-  'js/importer.js', 'js/prompt.js', 'js/install.js',
+  'js/importer.js', 'js/prompt.js', 'js/install.js', 'js/ideas.js',
   'js/views/login.js', 'js/views/join.js', 'js/views/home.js', 'js/views/review.js', 'js/views/screen.js',
   'js/views/importar.js', 'js/views/admin.js', 'js/views/account.js',
   'js/vendor/firebase.js', 'js/vendor/pdf.min.mjs', 'js/vendor/pdf.worker.min.mjs',
