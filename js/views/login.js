@@ -24,7 +24,7 @@ route('/entrar', async (app) => {
       msg.textContent = e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? '' :
         e.code === 'auth/operation-not-allowed' ? 'Falta activar Google en Firebase (Authentication → Google).' :
         e.code === 'auth/unauthorized-domain' ? 'Este dominio no está autorizado en Firebase.' :
-        e.code === 'auth/network-request-failed' ? 'No hay conexión. Revisa tu internet.' : 'No se pudo entrar. Intenta de nuevo.';
+        e.code === 'auth/network-request-failed' ? 'No hay conexión. Revisa tu internet.' : 'No se pudo entrar. Intenta de nuevo.' + (e.code ? ' (' + e.code.replace('auth/', '') + ')' : e.message ? ' (' + String(e.message).slice(0, 80) + ')' : '');
       btn.disabled = false;
     }
   } } });

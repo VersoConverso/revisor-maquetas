@@ -20,7 +20,7 @@ route('/unirse/:rid/:token', async (app, rid, token) => {
     msg.textContent = e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? '' :
       /permission|insufficient/i.test(e.message) ? 'Este enlace ya no sirve. Pide uno nuevo a quien te invitó.' :
       e.code === 'auth/operation-not-allowed' ? 'Falta activar Google en Firebase (Authentication → Google).' :
-      e.code === 'auth/network-request-failed' ? 'No hay conexión. Revisa tu internet.' : 'No se pudo entrar. Intenta de nuevo.';
+      e.code === 'auth/network-request-failed' ? 'No hay conexión. Revisa tu internet.' : 'No se pudo entrar. Intenta de nuevo.' + (e.code ? ' (' + e.code.replace('auth/', '') + ')' : e.message ? ' (' + String(e.message).slice(0, 80) + ')' : '');
     btn.disabled = false;
   };
   const b1 = el('button', { class: 'btn primary block', type: 'button', text: google ? 'Entrar como ' + u.name : 'Entrar con Google', on: { click: async () => {
