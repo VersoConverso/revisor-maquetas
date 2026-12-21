@@ -29,7 +29,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const idx = store.screens.findIndex((x) => x.id === sid);
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, zoom: false, cur: null, hist: [], redo: [],
+  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, z: 1, cur: null, hist: [], redo: [],
     draft: { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] } };
   // Historial de marcas del borrador (pin y trazos) para Deshacer / Rehacer
   const snapOf = () => JSON.stringify({ pin: S.draft.pin, strokes: S.draft.strokes });
@@ -48,9 +48,13 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const pins = el('div');
   const stageIn = el('div', { class: 'stage-in' }, img, canvas, pins);
   const stage = el('div', { class: 'stage' }, stageIn);
+  const zOut = el('button', { class: 'zbtn', 'aria-label': 'Alejar', title: 'Alejar' }, icon('minus', 20));
+  const zIn = el('button', { class: 'zbtn', 'aria-label': 'Acercar', title: 'Acercar' }, icon('plus', 20));
+  const zLbl = el('button', { class: 'zlbl' });
+  const stageWrap = el('div', { class: 'stage-wrap' }, stage, el('div', { class: 'zoombox' }, zOut, zLbl, zIn));
   const notesBox = el('div', { class: 'stack' });
   const toolbar = el('div', { class: 'toolbar' });
-  const layout = el('div', { class: 'viewer' }, el('div', {}, stage), el('div', { class: 'side stack' },
+  const layout = el('div', { class: 'viewer' }, el('div', {}, stageWrap), el('div', { class: 'side stack' },
     s.opens || s.next || (u.admin && s.source) ? el('div', { class: 'note' },
       s.opens ? el('p', { class: 'small' }, el('strong', { text: 'Se abre: ' }), ...linkCodes(s.opens, store.screens, rid)) : null,
       s.next ? el('p', { class: 'small' }, el('strong', { text: 'Qué sigue: ' }), ...linkCodes(s.next, store.screens, rid)) : null,
@@ -105,12 +109,11 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     const hint = S.mode === 'ver' && hasDraft() ? 'Cuando termines, toca «Guardar propuesta»' : HINTS[S.mode];
     const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'msg', 'Comentar aquí'), t('pencil', 'pencil', 'Dibujar'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
     const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', undo, !S.hist.length), a('redo', 'Rehacer', redo, !S.redo.length), el('span', { class: 'toolsep' }),
-      a('zoom', 'Ampliar', () => { S.zoom = !S.zoom; stage.classList.toggle('zoom', S.zoom); paintToolbar(); setTimeout(draw, 30); }, false, S.zoom),
       a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; draw(); paintToolbar(); }, false, S.showMarks));
     const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; paintToolbar(); } } }))) : null;
     toolbar.append(el('div', { class: 'hint', text: hint }), rowA, rowB, colors,
       el('button', { class: 'btn primary block', on: { click: () => compose() } }, icon(hasDraft() ? 'check' : 'plus', 18), hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta'));
-    paintEdges();
+    paintEdges(); fitStage();
   }
   // Deslizar desde las orillas de la pantalla (solo con «Mover») pasa a la maqueta anterior o siguiente
   const edges = ['l', 'r'].map((side) => {
@@ -137,6 +140,48 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     edges[0].classList.toggle('has', !!prev); edges[1].classList.toggle('has', !!next);
     for (const d of edges) { d.style.top = top + 'px'; d.style.bottom = (toolbar.offsetHeight || 0) + 'px'; d.style.pointerEvents = S.mode === 'ver' ? 'auto' : 'none'; }
   }
+  // ---- tamaño: de «toda la maqueta» (mínimo) a 4 veces el ancho (máximo) ----
+  const MAXZ = 4;
+  function minZ() {
+    const W = stage.clientWidth, H = stage.clientHeight, iw = img.naturalWidth, ih = img.naturalHeight;
+    return iw && W && H ? Math.min(1, H / (W * ih / iw)) : 1;
+  }
+  function setZoom(z, cx, cy) {
+    const mn = minZ(); z = Math.max(mn, Math.min(MAXZ, z));
+    const r = stage.getBoundingClientRect(); cx = cx ?? r.width / 2; cy = cy ?? r.height / 2;
+    const fx = (stage.scrollLeft + cx) / Math.max(1, stageIn.offsetWidth), fy = (stage.scrollTop + cy) / Math.max(1, stageIn.offsetHeight);
+    S.z = z; stageIn.style.width = Math.round(stage.clientWidth * z) + 'px';
+    stage.scrollLeft = fx * stageIn.offsetWidth - cx; stage.scrollTop = fy * stageIn.offsetHeight - cy;
+    try { localStorage.setItem('rm-zoom', z <= mn + 0.001 && mn < 1 ? 'toda' : ''); } catch {}
+    paintZoom(); draw();
+  }
+  function paintZoom() {
+    const mn = minZ(); const all = S.z <= mn + 0.001;
+    zLbl.textContent = all && mn < 1 ? 'Toda' : Math.round(S.z * 100) + ' %';
+    zLbl.setAttribute('aria-label', all ? 'Ajustar al ancho' : 'Ver toda la maqueta'); zLbl.title = zLbl.getAttribute('aria-label');
+    zOut.disabled = all; zIn.disabled = S.z >= MAXZ - 0.001;
+  }
+  zOut.addEventListener('click', () => setZoom(S.z / 1.25));
+  zIn.addEventListener('click', () => setZoom(S.z * 1.25));
+  zLbl.addEventListener('click', () => setZoom(S.z <= minZ() + 0.001 ? 1 : minZ()));
+  // Pellizcar con dos dedos (con «Mover») y Ctrl + rueda en la computadora
+  let pinch = null; const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && S.mode === 'ver') { pinch = { d: dist(e.touches[0], e.touches[1]) || 1, z: S.z }; e.preventDefault(); } }, { passive: false });
+  stage.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return; e.preventDefault();
+    const [a, b] = e.touches; const r = stage.getBoundingClientRect();
+    setZoom(pinch.z * dist(a, b) / pinch.d, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+  }, { passive: false });
+  stage.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; });
+  stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); const r = stage.getBoundingClientRect(); setZoom(S.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  // La maqueta ocupa el alto libre entre la barra de arriba y las herramientas
+  function fitStage() {
+    const top = document.querySelector('.topbar')?.offsetHeight || 56;
+    const h = Math.max(220, Math.round(innerHeight - top - toolbar.offsetHeight - 24));
+    if (Math.abs(stage.offsetHeight - h) > 2) stage.style.height = h + 'px';
+    setZoom(S.z);
+  }
+  addEventListener('resize', fitStage); onLeave(() => removeEventListener('resize', fitStage));
   function setMode() { paintEdges(); canvas.style.touchAction = S.mode === 'ver' ? 'auto' : 'none'; canvas.style.cursor = S.mode === 'ver' ? 'default' : S.mode === 'pin' ? 'crosshair' : 'crosshair'; canvas.style.pointerEvents = S.mode === 'ver' ? 'none' : 'auto'; }
   const pt = (e) => { const r = stageIn.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
   const r4 = (n) => Math.round(n * 10000) / 10000;
@@ -259,6 +304,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   if (!isLocked() && !localStorage.getItem('rm-guia')) { try { localStorage.setItem('rm-guia', '1'); } catch {} guide(); }
 
   document.body.classList.add('has-tb'); onLeave(() => document.body.classList.remove('has-tb'));
+  if (localStorage.getItem('rm-zoom') === 'toda') S.z = 0;
   setMode(); paintToolbar(); paintNotes(); draw();
   const off = onChange(() => { paintNotes(); draw(); paintToolbar(); });
   onLeave(off);

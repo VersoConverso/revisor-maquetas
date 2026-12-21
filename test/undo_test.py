@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.click('button[aria-label="Cómo se usa"]'); pg.wait_for_selector('.sheet:has-text("Así propones un cambio")'); ok(True,'el «?» la vuelve a abrir')
     pg.click('.sheet button:has-text("Entendido")')
     labels=pg.eval_on_selector_all('.toolbar .tool .lbl','e=>e.map(x=>x.textContent)'); print(labels)
-    ok(labels==['Mover','Comentar aquí','Dibujar','Resaltar','Borrar','Deshacer','Rehacer','Ampliar','Marcas'],'herramientas con nombre')
+    ok(labels==['Mover','Comentar aquí','Dibujar','Resaltar','Borrar','Deshacer','Rehacer','Marcas'],'herramientas con nombre')
     ok(pg.locator('.toolbar button[aria-label=Deshacer]').is_disabled() and pg.locator('.toolbar button[aria-label=Rehacer]').is_disabled(),'deshacer y rehacer apagados al inicio')
     box=pg.locator('.stage-in').bounding_box()
     pg.click('button[aria-label="Comentar aquí"]'); pg.mouse.click(box['x']+box['width']*.3,box['y']+box['height']*.2)

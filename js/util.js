@@ -25,6 +25,7 @@ export const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); 
 const P = {
   back: 'M19 12H5M12 19l-7-7 7-7',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   x: 'M18 6 6 18M6 6l12 12',
   check: 'M20 6 9 17l-5-5',
   pencil: 'M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z',
