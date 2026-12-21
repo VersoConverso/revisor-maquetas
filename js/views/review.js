@@ -11,7 +11,17 @@ const TABS = [['maquetas', 'Maquetas'], ['cambios', 'Propuestas'], ['revisar', '
 route('/r/:rid', async (app, rid) => {
   const u = me(); if (!u) { go('#/entrar?next=' + encodeURIComponent(location.hash)); return; }
   await openReview(rid);
-  const rv = store.review;
+  let rv = store.review;
+  // El nombre del proyecto se copia en cada revisión: si cambió, se pone al día (administración en la revisión; el resto en su lista)
+  try {
+    if (u.admin && rv.projectId) {
+      const pj = await F.getDoc(dref('projects', rv.projectId));
+      if (pj.exists() && pj.data().name && pj.data().name !== rv.projectName) { await F.updateDoc(dref('reviews', rid), { projectName: pj.data().name }); rv = { ...rv, projectName: pj.data().name }; }
+    } else if (!u.admin) {
+      const j = await F.getDoc(dref('users', u.uid, 'joined', rid));
+      if (j.exists() && (j.data().projectName !== (rv.projectName || '') || j.data().name !== rv.name)) await F.updateDoc(dref('users', u.uid, 'joined', rid), { projectName: rv.projectName || '', name: rv.name });
+    }
+  } catch (e) { console.error(e); }
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   let tab = q.get('t') || sessionStorage.getItem('tab:' + rid) || 'maquetas';
   if (!TABS.find((t) => t[0] === tab && (t[2] !== 'admin' || u.admin))) tab = 'maquetas';

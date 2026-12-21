@@ -59,7 +59,11 @@ async function newProject() {
 function projectMenu(p, rs) {
   sheet((b, close) => {
     b.append(el('h2', { text: p.name }),
-      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Cambiar nombre', value: p.name }); if (n) { await F.updateDoc(dref('projects', p.id), { name: n }); location.reload(); } } } }, icon('pencil'), 'Cambiar nombre'),
+      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Cambiar nombre', value: p.name }); if (n) {
+        await F.updateDoc(dref('projects', p.id), { name: n });
+        // Cada revisión guarda una copia del nombre del proyecto: se actualiza en todas
+        try { const wb = F.writeBatch(db); rs.forEach((r) => wb.update(dref('reviews', r.id), { projectName: n })); if (rs.length) await wb.commit(); } catch (e) { console.error(e); }
+        location.reload(); } } } }, icon('pencil'), 'Cambiar nombre'),
       el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Instrucciones base para Claude', multiline: true, value: p.promptHeader || '',
         hint: 'Se ponen al inicio de cada mensaje que armes con los cambios aprobados: criterios de diseño, tono, reglas.', ok: 'Guardar' });
         if (n != null) { await F.updateDoc(dref('projects', p.id), { promptHeader: n }); toast('Guardado'); } } } }, icon('clipboard'), 'Instrucciones base para Claude'),
