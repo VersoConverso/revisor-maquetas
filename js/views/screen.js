@@ -51,7 +51,8 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const zOut = el('button', { class: 'zbtn', 'aria-label': 'Alejar', title: 'Alejar' }, icon('minus', 20));
   const zIn = el('button', { class: 'zbtn', 'aria-label': 'Acercar', title: 'Acercar' }, icon('plus', 20));
   const zLbl = el('button', { class: 'zlbl' });
-  const stageWrap = el('div', { class: 'stage-wrap' }, stage, el('div', { class: 'zoombox' }, zOut, zLbl, zIn));
+  const zoomEl = el('div', { class: 'zoombox' }, zOut, zLbl, zIn);
+  const stageWrap = el('div', { class: 'stage-wrap' }, stage);
   const notesBox = el('div', { class: 'stack' });
   const toolbar = el('div', { class: 'toolbar' });
   const layout = el('div', { class: 'viewer' }, el('div', {}, stageWrap), el('div', { class: 'side stack' },
@@ -102,13 +103,13 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     hl: 'Pasa el dedo sobre la zona que quieres resaltar', erase: 'Pasa el dedo sobre un trazo o pin para borrarlo' };
   function paintToolbar() {
     clear(toolbar);
-    if (isLocked()) { toolbar.append(el('span', { class: 'muted small', text: 'Esta revisión está cerrada: solo lectura.' })); return; }
+    if (isLocked()) { toolbar.append(el('span', { class: 'muted small', text: 'Esta revisión está cerrada: solo lectura.' }), el('div', { class: 'trow' }, zoomEl)); return; }
     const t = (mode, ic, label) => el('button', { class: 'tool' + (S.mode === mode ? ' on' : ''), 'aria-label': label, 'aria-pressed': S.mode === mode,
       on: { click: () => { S.mode = mode; setMode(); paintToolbar(); } } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
     const a = (ic, label, fn, dis, on) => el('button', { class: 'tool' + (on ? ' on' : ''), 'aria-label': label, disabled: dis, on: { click: fn } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
     const hint = S.mode === 'ver' && hasDraft() ? 'Cuando termines, toca «Guardar propuesta»' : HINTS[S.mode];
     const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'msg', 'Comentar aquí'), t('pencil', 'pencil', 'Dibujar'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
-    const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', undo, !S.hist.length), a('redo', 'Rehacer', redo, !S.redo.length), el('span', { class: 'toolsep' }),
+    const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', undo, !S.hist.length), a('redo', 'Rehacer', redo, !S.redo.length), el('span', { class: 'toolsep' }), zoomEl, el('span', { class: 'toolsep' }),
       a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; draw(); paintToolbar(); }, false, S.showMarks));
     const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; paintToolbar(); } } }))) : null;
     toolbar.append(el('div', { class: 'hint', text: hint }), rowA, rowB, colors,
