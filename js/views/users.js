@@ -56,7 +56,8 @@ function userRow(x, role, d, body) {
     role === 0 ? el('button', { class: 'btn ghost sm', on: { click: () => assignSheet(x, d, body) } }, icon('grid', 16), 'Asignar' + (n ? ' (' + n + ')' : '')) : null,
     role === 2 ? el('span', { class: 'chip', text: 'Dueño' }) : el('div', { class: 'user-ctl' },
       mail ? roleSeg(role, 'Rol de ' + who, (i) => { if (i !== role) changeRole(x, i === 1, body); }) : el('span'),
-      el('button', { class: 'iconbtn danger', 'aria-label': 'Eliminar a ' + who, title: 'Eliminar', on: { click: () => removeUser(x, role, d, body) } }, icon('trash', 20))));
+      el('div', { class: 'row' }, x.pending ? el('button', { class: 'iconbtn', 'aria-label': 'Compartir enlace con ' + who, title: 'Compartir enlace', on: { click: () => shareAccess(mail) } }, icon('share', 20)) : null,
+        el('button', { class: 'iconbtn danger', 'aria-label': 'Eliminar a ' + who, title: 'Eliminar', on: { click: () => removeUser(x, role, d, body) } }, icon('trash', 20)))));
 }
 
 // Agregar por correo, aunque la persona no haya entrado nunca
@@ -66,23 +67,32 @@ function addSheet(d, known, admins, body) {
     const email = el('input', { class: 'field', type: 'email', inputMode: 'email', autocomplete: 'off', placeholder: 'Ej. nombre@gmail.com', maxLength: 120, 'aria-label': 'Correo de Google' });
     const msg = el('p', { class: 'error small', role: 'alert' });
     const seg = roleSeg(0, 'Rol', (i, box) => { role = i; [...box.children].forEach((c, k) => { c.classList.toggle('on', k === i); c.setAttribute('aria-pressed', k === i); }); });
-    const save = el('button', { class: 'btn primary', text: 'Agregar', on: { click: async () => {
+    const save = el('button', { class: 'btn primary', text: 'Agregar y compartir', on: { click: async () => {
       msg.textContent = ''; const m = email.value.trim().toLowerCase();
       if (!MAIL_RE.test(m)) { msg.textContent = 'Escribe un correo válido.'; return; }
       if (m === OWNER_EMAIL || known.has(m) || admins.has(m) || d.altas.some((a) => a.id === m)) { msg.textContent = 'Ese correo ya está en la lista. Cambia ahí su rol.'; return; }
       save.disabled = true;
       try {
         if (role) await setRole(m, true); else await saveAlta(m, []);
-        close(); toast(role ? 'Administrador agregado' : 'Usuario agregado'); await paint(body);
+        const msgOk = role ? 'Administrador agregado. ' : 'Usuario agregado. ';
+        close(); toast(msgOk); shareAccess(m, msgOk); await paint(body);
         // Lo que sigue para quien revisa: decirle qué puede ver
         if (!role && d.projects.length) assignSheet({ id: null, email: m, name: '', pending: true, reviews: [] }, d, body);
       } catch (e) { console.error(e); msg.textContent = 'No se pudo. ¿Ya pegaste las reglas nuevas de Firebase?'; save.disabled = false; }
     } } });
     b.append(el('h2', { text: 'Agregar usuario' }), el('label', { class: 'label', text: 'Correo de su cuenta de Google' }), email,
       el('label', { class: 'label', text: 'Rol' }), seg, msg,
-      el('p', { class: 'muted small', text: 'No le llega ningún correo: avísale y mándale el enlace del revisor.' }),
-      el('div', { class: 'row end' }, el('button', { class: 'btn ghost', on: { click: async () => toast((await copyText(location.origin + location.pathname)) ? 'Enlace copiado' : 'No se pudo copiar') } }, icon('copy', 18), 'Copiar enlace'), save));
+      el('p', { class: 'muted small', text: 'Se agrega y enseguida eliges por dónde mandarle el enlace. El revisor no le envía ningún correo.' }),
+      el('div', { class: 'row end' }, save));
   });
+}
+// Enlace del revisor para alguien agregado por correo: abre «Compartir» del teléfono o, si no hay, lo copia
+async function shareAccess(mail, before = '') {
+  const url = location.origin + location.pathname, text = 'Te agregué al revisor de maquetas. Entra con tu cuenta de Google ' + mail + ':';
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Revisor de maquetas', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  toast(before + ((await copyText(text + ' ' + url)) ? 'Enlace copiado: mándaselo' : 'Usa el botón de compartir de su fila'));
 }
 const saveAlta = (mail, reviews) => F.setDoc(dref('altas', mail), { reviews, by: me().uid, at: ts() });
 

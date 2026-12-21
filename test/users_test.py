@@ -51,8 +51,11 @@ with sync_playwright() as p:
     def add(mail, admin=False):
         ad.goto(BASE+'?emu=1#/usuarios'); ad.wait_for_selector('.user-row'); ad.click('button:has-text("Usuario")'); ad.fill('input[aria-label="Correo de Google"]',mail)
         if admin: ad.click('.sheet .seg button:has-text("Admin")')
-        ad.screenshot(path='/tmp/u_agregar.png'); ad.click('.sheet button:text-is("Agregar")'); time.sleep(1.5)
-    add('Nuevo2@Gmail.com',True); ok(ad.locator('.user-row:has-text("nuevo2@gmail.com"):has-text("Aún no ha entrado") .seg button.on:has-text("Admin")').count()==1,'administrador agregado antes de entrar')
+        ad.screenshot(path='/tmp/u_agregar.png'); ad.click('.sheet button:text-is("Agregar y compartir")'); time.sleep(1.5)
+    ad.evaluate('()=>{window.__sh=[];navigator.share=async(d)=>{window.__sh.push(d)}}')
+    ad.evaluate("location.hash='#/'"); ad.wait_for_selector('section.proj')
+    add('Nuevo2@Gmail.com',True); sh=ad.evaluate('window.__sh||[]'); ok(len(sh)==1 and 'nuevo2@gmail.com' in sh[0]['text'] and sh[0]['url'].startswith('http'),'al agregar se abre Compartir con el enlace '+str(sh))
+    ad.click('button[aria-label="Compartir enlace con nuevo2@gmail.com"]'); time.sleep(.3); ok(ad.evaluate('window.__sh.length')==2,'su fila permite volver a compartirlo'); ok(ad.locator('.user-row:has-text("nuevo2@gmail.com"):has-text("Aún no ha entrado") .seg button.on:has-text("Admin")').count()==1,'administrador agregado antes de entrar')
     cn,nu,_=page_for(b); cn.set_default_timeout(15000); login(nu,'nuevo2@gmail.com'); nu.wait_for_selector('text=Proyectos'); ok(True,'al entrar ya es administrador')
     add('nuevo2@gmail.com'); ok('ya está en la lista' in ad.inner_text('.sheet .error'),'no se agrega dos veces'); ad.keyboard.press('Escape'); time.sleep(.3)
     add('luz@gmail.com'); ad.wait_for_selector('.sheet .assign'); ad.locator('.sheet .assign-proj').first.locator('label.check.strong input').check(); ad.click('.sheet button:has-text("Guardar")'); time.sleep(2)
