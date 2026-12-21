@@ -249,3 +249,4 @@ body.typing .fullbtn{display:none}
 .hint.has-x{display:flex;align-items:center;gap:var(--s1);padding:0 var(--s3) 0 0}.hint.has-x span{flex:1;padding:var(--s2) 0}
 .hint-x{flex:none;width:44px;min-height:44px;border:0;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;padding:var(--s2) 0}.set-row .seg{flex:1;min-width:230px;max-width:320px}
+.btn.ghost.danger{background:transparent;border-color:var(--line);color:var(--danger)}

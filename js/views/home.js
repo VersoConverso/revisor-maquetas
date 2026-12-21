@@ -43,7 +43,6 @@ async function adminHome(page) {
     page.append(el('section', { class: 'proj' },
       el('div', { class: 'row between' }, el('h3', {}, el('button', { class: 'proj-name', title: 'Editar el proyecto', text: p.name, on: { click: () => editProject(p, rs) } })),
         el('div', { class: 'row' },
-          el('button', { class: 'iconbtn', 'aria-label': 'Más sobre el proyecto', on: { click: () => projectMenu(p, rs) } }, icon('more')),
           el('button', { class: 'btn ghost sm', on: { click: () => newReview(p) } }, icon('plus', 16), 'Revisión'))),
       rs.length ? el('div', { class: 'list' }, rs.map((r) => el('a', { class: 'row-card', href: '#/r/' + r.id },
         el('div', { class: 'grow' }, el('div', { class: 'strong', text: r.name }), el('div', { class: 'muted small', text: fmtDate(r.createdAt) + (r.locked ? ' · cerrada' : '') })), icon('chevR'))))
@@ -79,17 +78,10 @@ function editProject(p, rs) {
     b.append(el('h2', { text: 'Proyecto' }), el('label', { class: 'label', htmlFor: 'pj-name', text: 'Nombre' }), name,
       el('label', { class: 'label', htmlFor: 'pj-base', text: 'Instrucciones base para Claude' }), base,
       el('p', { class: 'muted small', text: 'Van al inicio de cada mensaje con los cambios aprobados: criterios de diseño, tono, reglas.' }),
-      el('div', { class: 'row end' }, save));
-  });
-}
-function projectMenu(p, rs) {
-  sheet((b, close) => {
-    b.append(el('h2', { text: p.name }),
-      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Cambiar nombre', value: p.name }); if (n) { await renameProject(p, rs, n); location.reload(); } } } }, icon('pencil'), 'Cambiar nombre'),
-      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Instrucciones base para Claude', multiline: true, value: p.promptHeader || '',
-        hint: 'Se ponen al inicio de cada mensaje que armes con los cambios aprobados: criterios de diseño, tono, reglas.', ok: 'Guardar' });
-        if (n != null) { await F.updateDoc(dref('projects', p.id), { promptHeader: n }); toast('Guardado'); } } } }, icon('clipboard'), 'Instrucciones base para Claude'),
-      rs.length ? null : el('button', { class: 'menu-item danger', on: { click: async () => { close(); if (await confirmSheet({ title: '¿Borrar el proyecto?', ok: 'Borrar', danger: true })) { await F.deleteDoc(dref('projects', p.id)); location.reload(); } } } }, icon('trash'), 'Borrar proyecto'));
+      el('div', { class: 'row end' },
+        // Solo se puede borrar un proyecto sin revisiones
+        rs.length ? null : el('button', { class: 'btn ghost danger', on: { click: async () => { close(); if (await confirmSheet({ title: '¿Borrar el proyecto?', ok: 'Borrar', danger: true })) { await F.deleteDoc(dref('projects', p.id)); render(); } } } }, icon('trash', 18), 'Borrar proyecto'),
+        save));
   });
 }
 function newReview(p) {
