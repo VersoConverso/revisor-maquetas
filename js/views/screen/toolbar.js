@@ -82,6 +82,6 @@ export function setupToolbar(C) {
     // Sin sumar al historial: «regresar» del teléfono vuelve a la lista, no a cada maqueta recorrida
     C.keepZoom(); location.replace('#/r/' + rid + '/s/' + target.id);
   };
-  const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet')) return; if (e.key === 'ArrowLeft') C.goTo(prev); else if (e.key === 'ArrowRight') C.goTo(next); };
+  const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet, .full')) return; if (e.key === 'ArrowLeft') C.goTo(prev); else if (e.key === 'ArrowRight') C.goTo(next); };
   document.addEventListener('keydown', onKey); onLeave(() => document.removeEventListener('keydown', onKey));
 }

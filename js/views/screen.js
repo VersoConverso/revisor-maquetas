@@ -36,7 +36,7 @@ export default async (app, rid, sid) => {
   const pins = el('div');
   const stageIn = el('div', { class: 'stage-in' }, img, canvas, pins);
   const stage = el('div', { class: 'stage' }, stageIn);
-  const stageWrap = el('div', { class: 'stage-wrap' }, stage);
+  const stageWrap = el('div', { class: 'stage-wrap' }, stage, el('button', { class: 'fullbtn', 'aria-label': 'Pantalla completa', title: 'Ver como en la app', on: { click: async () => (await import('./screen/full.js')).openFull(C) } }, icon('expand', 20)));
   const notesBox = el('div', { class: 'stack' });
   const toolbar = el('div', { class: 'toolbar' });
   const C = { app, rid, sid, u, s, prev, next, S, stage, stageIn, img, canvas, pins, toolbar, notesBox, shot: null };

@@ -228,3 +228,17 @@ body.typing .toolbar{position:fixed;left:0;right:0;bottom:auto;z-index:17;paddin
 body.typing .toolbar .trow{display:none}
 /* El nombre del proyecto se toca para editarlo */
 .proj-name{font:inherit;color:inherit;background:none;border:0;padding:var(--s2) 0;margin:0;text-align:left;cursor:pointer;min-height:44px;overflow-wrap:anywhere}
+/* «Pantalla»: la maqueta como en la app real */
+.full{position:fixed;inset:0;z-index:60;background:var(--fill)}
+.full-view{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;scrollbar-width:none;text-align:center;user-select:none}
+.full-view::-webkit-scrollbar{display:none}
+.full-in{position:relative;display:inline-block;vertical-align:top;line-height:0}.full-in img{display:block}
+.full-in canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.full-in .pin{pointer-events:none}
+@media(orientation:portrait){.full-in{width:100%}.full-in img{width:100%;height:auto}}
+@media(orientation:landscape){.full-in img{height:100vh;height:100dvh;width:auto;max-width:none}}
+.full-bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:var(--s1);padding:calc(var(--s2) + env(safe-area-inset-top)) var(--s2) var(--s2);background:var(--bg);border-bottom:1px solid var(--line);transform:translateY(-100%);visibility:hidden;transition:transform .2s,visibility .2s}
+.full.ctl .full-bar{transform:none;visibility:visible}.full-bar .iconbtn.on{color:var(--accent)}.full-bar .iconbtn:disabled{opacity:.35}
+.full-hint{position:absolute;left:50%;bottom:calc(32px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:var(--s2) var(--s4);font-size:var(--t-s);white-space:nowrap;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.full-bar{transition:none}}
+.fullbtn{position:absolute;right:var(--s2);bottom:var(--s2);width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);display:grid;place-items:center;z-index:13}
+body.typing .fullbtn{display:none}

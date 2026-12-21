@@ -72,7 +72,7 @@ export function setupCompose(C) {
         step('1', 'Comenta o dibuja', 'Toca «Comentar aquí» y mantén el dedo sobre la maqueta: el pin se ve arriba de tu dedo. Suelta donde quieras comentar. O usa «Dibujar» para rodear lo que cambiarías.'),
         step('2', 'Cuéntanos el cambio', 'Abajo aparece una caja para escribir qué cambiarías en ese punto. Mantén presionado el pin para moverlo.'),
         step('3', 'Guarda', 'Tu propuesta queda en la lista. Puedes editarla, borrarla o deshacer.'),
-        el('p', { class: 'muted small', text: 'Para pasar a otra maqueta, con «Mover» elegido desliza el dedo desde la orilla de la pantalla hacia el centro, o desliza el recuadro verde. Doble toque en la maqueta: acerca o ve toda. Puedes volver a ver esta guía con el botón «?» de arriba.' }),
+        el('p', { class: 'muted small', text: 'Para pasar a otra maqueta, con «Mover» elegido desliza el dedo desde la orilla de la pantalla hacia el centro, o desliza el recuadro verde. Doble toque en la maqueta: acerca o ve toda. El botón de la esquina la muestra a pantalla completa, como en la app. Puedes volver a ver esta guía con el botón «?» de arriba.' }),
         el('button', { class: 'btn primary block', text: 'Entendido', on: { click: close } }));
     });
   };
