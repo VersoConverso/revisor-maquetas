@@ -124,7 +124,7 @@ async function avisarRevision(rv, rid, token) {
     if (!ids.size) { toast(revs.length ? 'Todas las personas de las otras revisiones ya están en esta.' : 'Este proyecto no tiene otras revisiones.'); return; }
     if (!rv.shareEnabled) { toast('Primero activa el enlace.'); return; }
     if (!(await confirmSheet({ title: '¿Avisar a ' + ids.size + (ids.size === 1 ? ' persona?' : ' personas?'), text: 'Les llega un aviso en la campana con el enlace para entrar a «' + rv.name + '».', ok: 'Avisar' }))) return;
-    const r = await Promise.all([...ids].map((id) => avisar(id, { t: 'revision', rid, rname: rv.name, byName: me().name, text: rv.projectName, link: '#/unirse/' + rid + '/' + token })));
+    const r = await Promise.all([...ids].map((id) => avisar(id, { t: 'revision', rid, rname: [rv.projectName, rv.name].filter(Boolean).join(' · '), byName: me().name, link: '#/unirse/' + rid + '/' + token })));
     const ok = r.filter(Boolean).length;
     toast(ok === ids.size ? 'Aviso enviado' : `Aviso enviado a ${ok} de ${ids.size}`);
   } catch (e) { console.error(e); toast('No se pudo avisar.', 'err'); }

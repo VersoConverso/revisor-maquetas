@@ -4,6 +4,8 @@ import { toast, toastUndo } from './util.js';
 import { NUEVO } from './config.js';
 
 import { avisar, avisarAdmins, retirar } from './avisos.js';
+// «Proyecto · Revisión», para que el aviso diga a qué proyecto se refiere
+const revLabel = () => [store.review?.projectName, store.review?.name].filter(Boolean).join(' · ');
 export const store = { hidden: new Set(), rid: null, myName: '', review: null, screens: [], notes: [], shots: new Map(), subs: [], fns: new Set() };
 const emit = () => store.fns.forEach((f) => f());
 export function onChange(fn) { store.fns.add(fn); return () => store.fns.delete(fn); }
@@ -63,7 +65,7 @@ export async function createNote(sid, { tipo, text, pin, strokes }) {
     sid, code: s.code, uid: u.uid, authorName: store.myName || u.name, tipo, text, pin: pin || null, strokes: strokes || '[]',
     status: 'propuesto', votes: {}, rev: s.rev || 1, createdAt: ts(), updatedAt: ts()
   });
-  avisarAdmins({ t: 'propuesta', rid: store.rid, rname: store.review?.name, nid: ref.id, sid, code: s.code, byName: store.myName || u.name, text });
+  avisarAdmins({ t: 'propuesta', rid: store.rid, rname: revLabel(), nid: ref.id, sid, code: s.code, byName: store.myName || u.name, text });
   track('note_create'); return ref.id;
 }
 // Algo nuevo que todavía no tiene maqueta (función nueva o maqueta que falta)
@@ -73,7 +75,7 @@ export async function createIdea({ tipo, title, text, rel }) {
     sid: NUEVO, code: '', uid: u.uid, authorName: store.myName || u.name, tipo, title, rel: rel || '', text: text || '', pin: null, strokes: '[]',
     status: 'propuesto', votes: {}, rev: 1, createdAt: ts(), updatedAt: ts()
   });
-  avisarAdmins({ t: 'idea', rid: store.rid, rname: store.review?.name, nid: ref.id, sid: NUEVO, byName: store.myName || u.name, text: title });
+  avisarAdmins({ t: 'idea', rid: store.rid, rname: revLabel(), nid: ref.id, sid: NUEVO, byName: store.myName || u.name, text: title });
   track('idea_create'); return ref.id;
 }
 export const isIdea = (n) => n.sid === NUEVO;
@@ -100,7 +102,7 @@ export async function setStatusUndoable(n, status, adminNote) {
   const added = u_admin() ? await syncFalta(n, status, rid) : null;
   // Aviso a quien propuso (no se avisa al descartar ni al volver a «propuesto»)
   const aviso = u_admin() && ['detalle', 'aprobado', 'hecho'].includes(status) && n.uid !== me()?.uid
-    ? avisar(n.uid, { t: status, rid, rname: store.review?.name, nid: n.id, sid: n.sid, code: n.code, byName: me().name, text: status === 'detalle' ? adminNote : (n.title || n.text) })
+    ? avisar(n.uid, { t: status, rid, rname: revLabel(), nid: n.id, sid: n.sid, code: n.code, byName: me().name, text: status === 'detalle' ? adminNote : (n.title || n.text) })
     : null;
   toastUndo(added ? 'Aprobada y agregada a «Maquetas que faltan»' : AVISO[status] || 'Listo', async () => {
     await F.updateDoc(dref('reviews', rid, 'notes', n.id),
@@ -135,7 +137,7 @@ export async function addReply(nid, text) {
   const u = me();
   await F.addDoc(repliesRef(nid), { uid: u.uid, authorName: store.myName || u.name, text, admin: u.admin, createdAt: ts() });
   const n = store.notes.find((x) => x.id === nid); if (!n) return;
-  const a = { rid: store.rid, rname: store.review?.name, nid, sid: n.sid, code: n.code, byName: store.myName || u.name, text };
+  const a = { rid: store.rid, rname: revLabel(), nid, sid: n.sid, code: n.code, byName: store.myName || u.name, text };
   if (n.uid !== u.uid) avisar(n.uid, { ...a, t: 'respuesta' });
   if (!u.admin) avisarAdmins({ ...a, t: 'contesto' });
 }
