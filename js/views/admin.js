@@ -1,5 +1,5 @@
 import { el, icon, clear, toast, toastUndo, sheet, confirmSheet, promptSheet, copyText, download, makeZip, randomToken, fmtDate } from '../util.js';
-import { F, db, dref, col, me, getAllDocs } from '../fb.js';
+import { F, db, dref, col, me, ts, getAllDocs } from '../fb.js';
 import { go } from '../app.js';
 import { store } from '../store.js';
 import { avisar } from '../avisos.js';
@@ -84,6 +84,7 @@ export async function ajustes(body, rid) {
       sw('Enlace activo', 'Si lo apagas, nadie nuevo puede entrar.', rv.shareEnabled, (v) => F.updateDoc(dref('reviews', rid), { shareEnabled: v })),
       el('button', { class: 'link', text: 'Cambiar el enlace (el anterior deja de servir)', on: { click: async () => {
         if (await confirmSheet({ title: '¿Cambiar el enlace?', text: 'Quienes ya entraron conservan su acceso; si quieres, quítalo abajo, en «Quién entró». Los demás necesitarán el nuevo.', ok: 'Cambiar' })) { await F.setDoc(secRef, { token: randomToken() }); location.reload(); } } } })),
+    el('h2', { text: 'Invitar a una cuenta' }), invitesCard(rv, rid),
     el('h2', { text: 'Revisión' }),
     el('div', { class: 'card stack' },
       sw('Cerrada (solo lectura)', 'Nadie puede proponer, votar ni responder.', !!rv.locked, (v) => F.updateDoc(dref('reviews', rid), { locked: v })),
@@ -99,7 +100,7 @@ export async function ajustes(body, rid) {
   const ms = await getAllDocs(col('reviews', rid, 'members')).catch(() => []);
   const per = (id) => store.notes.filter((n) => n.uid === id).length;
   members.append(...(ms.length ? ms.map((m) => el('div', { class: 'row-card' }, el('div', { class: 'grow' }, el('div', { class: 'strong', text: m.name }),
-    el('div', { class: 'muted small', text: (m.anon ? 'Con enlace' : 'Con cuenta') + ' · ' + per(m.id) + ' propuestas · ' + fmtDate(m.joinedAt) })),
+    el('div', { class: 'muted small', text: (m.invite ? 'Con invitación' : m.anon ? 'Con enlace' : 'Con cuenta') + ' · ' + per(m.id) + ' propuestas · ' + fmtDate(m.joinedAt) })),
     el('button', { class: 'iconbtn', 'aria-label': 'Quitar acceso', on: { click: async () => { if (await confirmSheet({ title: '¿Quitar el acceso a ' + m.name + '?', ok: 'Quitar', danger: true })) { await F.deleteDoc(dref('reviews', rid, 'members', m.id)); location.reload(); } } } }, icon('trash')))) : [el('p', { class: 'muted', text: 'Nadie ha entrado con el enlace todavía.' })]));
 }
 
@@ -109,7 +110,7 @@ async function deleteReview(rid) {
   const wipe = async (c) => { const ds = await F.getDocs(c); for (let i = 0; i < ds.docs.length; i += 400) { const b = F.writeBatch(db); ds.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); } return ds.docs; };
   try {
     for (const nn of store.notes) await wipe(col('reviews', rid, 'notes', nn.id, 'replies'));
-    for (const c of ['notes', 'screens', 'shots', 'hashes', 'members', 'secret']) await wipe(col('reviews', rid, c));
+    for (const c of ['notes', 'screens', 'shots', 'hashes', 'members', 'secret', 'invites']) await wipe(col('reviews', rid, c));
     await F.deleteDoc(dref('reviews', rid)); toast('Revisión eliminada'); go('#/'); location.reload();
   } catch (e) { console.error(e); toast('No se pudo borrar todo. Intenta de nuevo.', 'err'); }
 }
@@ -128,4 +129,57 @@ async function avisarRevision(rv, rid, token) {
     const ok = r.filter(Boolean).length;
     toast(ok === ids.size ? 'Aviso enviado' : `Aviso enviado a ${ok} de ${ids.size}`);
   } catch (e) { console.error(e); toast('No se pudo avisar.', 'err'); }
+}
+
+// ---------- Invitaciones de un solo uso ----------
+// Cada una es para un correo de Google: al entrar con esa cuenta se gasta sola. La administración
+// ve su estado y puede desactivar las que no se han usado.
+const STATE = { pending: 'Sin usar', used: 'Usada', off: 'Desactivada' };
+const inviteLink = (rid, iid) => location.origin + location.pathname + '#/invitacion/' + rid + '/' + iid;
+function invitesCard(rv, rid) {
+  const email = el('input', { class: 'field', type: 'email', inputMode: 'email', autocomplete: 'off', placeholder: 'Ej. nombre@gmail.com', maxLength: 120, 'aria-label': 'Correo de Google de la persona' });
+  const msg = el('p', { class: 'error small', role: 'alert' });
+  const list = el('div', { class: 'list' });
+  const shareIt = async (iid, mail) => {
+    const url = inviteLink(rid, iid);
+    if (navigator.share) { try { await navigator.share({ title: 'Revisión: ' + rv.name, text: 'Te invito a revisar las maquetas de ' + (rv.projectName || rv.name) + '. Entra con tu cuenta ' + mail + '. El enlace sirve una sola vez.', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    toast((await copyText(url)) ? 'Enlace copiado' : 'No se pudo copiar');
+  };
+  const paint = async () => {
+    const all = (await getAllDocs(col('reviews', rid, 'invites')).catch(() => [])).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    clear(list);
+    if (!all.length) { list.append(el('p', { class: 'muted small', text: 'Todavía no has invitado a nadie así.' })); return; }
+    list.append(...all.map((iv) => {
+      const used = iv.state === 'used', off = iv.state === 'off';
+      return el('div', { class: 'row-card invite ' + iv.state },
+        el('div', { class: 'grow' }, el('div', { class: 'strong', text: iv.email }),
+          el('div', { class: 'muted small', text: STATE[iv.state] + ' · ' + fmtDate(used ? iv.usedAt : iv.createdAt) })),
+        iv.state === 'pending' ? el('button', { class: 'iconbtn', 'aria-label': 'Compartir el enlace de ' + iv.email, on: { click: () => shareIt(iv.id, iv.email) } }, icon('share')) : null,
+        iv.state === 'pending' ? el('button', { class: 'btn ghost sm', on: { click: async (e) => {
+          e.currentTarget.disabled = true;
+          await F.updateDoc(dref('reviews', rid, 'invites', iv.id), { state: 'off', offAt: ts() });
+          toastUndo('Invitación desactivada', async () => { await F.updateDoc(dref('reviews', rid, 'invites', iv.id), { state: 'pending' }); paint(); });
+          paint();
+        } } }, 'Desactivar') : null,
+        off ? el('button', { class: 'iconbtn', 'aria-label': 'Borrar de la lista', on: { click: async () => { await F.deleteDoc(dref('reviews', rid, 'invites', iv.id)); paint(); } } }, icon('trash')) : null);
+    }));
+  };
+  const create = async () => {
+    msg.textContent = '';
+    const mail = email.value.trim().toLowerCase();
+    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(mail)) { msg.textContent = 'Escribe un correo válido.'; email.focus(); return; }
+    btn.disabled = true;
+    try {
+      const iid = randomToken(24);
+      await F.setDoc(dref('reviews', rid, 'invites', iid), { email: mail, state: 'pending', by: me().uid, createdAt: ts() });
+      email.value = ''; await paint(); await shareIt(iid, mail);
+    } catch (e) { console.error(e); msg.textContent = 'No se pudo crear. ¿Ya pegaste las reglas nuevas de Firebase?'; }
+    btn.disabled = false;
+  };
+  const btn = el('button', { class: 'btn primary', on: { click: create } }, icon('plus', 18), 'Crear invitación');
+  email.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
+  paint();
+  return el('div', { class: 'card stack' },
+    el('p', { class: 'muted small', text: 'Un enlace para una sola persona: solo sirve con la cuenta de Google que escribas y se desactiva solo cuando esa persona entra.' }),
+    email, msg, el('div', { class: 'row' }, btn), list);
 }

@@ -3,7 +3,8 @@ rules_version = '2';
 // Revisor de maquetas — reglas de Firestore.
 // Administradores: solo estas cuentas, y solo con el correo VERIFICADO.
 // Para agregar o quitar un administrador, edita la lista de abajo y publica las reglas.
-// Las personas invitadas entran con el enlace de la revisión (token); sin enlace no ven nada.
+// Las personas invitadas entran con el enlace de la revisión (token) o con una invitación de un solo uso
+// para su correo (invites); sin enlace no ven nada.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -29,6 +30,21 @@ service cloud.firestore {
     function ownName(rid, n) {
       return n is string && n.size() > 0 && n.size() <= 60
         && (isAdmin() || n == get(/databases/$(database)/documents/reviews/$(rid)/members/$(request.auth.uid)).data.name);
+    }
+
+    // Correo verificado de quien hace la petición (en minúsculas)
+    function myEmail() {
+      return signedIn() && request.auth.token.get('email_verified', false) == true
+        ? request.auth.token.get('email', '').lower() : '';
+    }
+
+    // Entrar con una invitación de un solo uso: es para su correo, está pendiente y en la misma
+    // escritura queda marcada como usada por esta persona.
+    function inviteJoinOk(rid, uid) {
+      let ip = /databases/$(database)/documents/reviews/$(rid)/invites/$(request.resource.data.invite);
+      return request.resource.data.invite is string && exists(ip)
+        && get(ip).data.state == 'pending' && myEmail() != '' && get(ip).data.email == myEmail()
+        && getAfter(ip).data.state == 'used' && getAfter(ip).data.usedBy == uid;
     }
 
     function shortStr(v, max) { return v is string && v.size() <= max; }
@@ -141,16 +157,45 @@ service cloud.firestore {
       match /members/{uid} {
         allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
         allow create: if signedIn() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['name', 'token', 'anon', 'joinedAt'])
+          && request.resource.data.keys().hasOnly(['name', 'token', 'invite', 'anon', 'joinedAt'])
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
-          && get(revPath(rid)).data.get('shareEnabled', false) == true
-          && request.resource.data.token == get(/databases/$(database)/documents/reviews/$(rid)/secret/share).data.token;
+          && ((!('invite' in request.resource.data)
+               && get(revPath(rid)).data.get('shareEnabled', false) == true
+               && request.resource.data.token == get(/databases/$(database)/documents/reviews/$(rid)/secret/share).data.token)
+            || (!('token' in request.resource.data) && request.resource.data.anon == false && inviteJoinOk(rid, uid)));
         allow update: if signedIn() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
         allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      }
+
+      // Invitaciones de un solo uso, cada una para un correo. La clave es el id del documento.
+      // Solo la administración las crea, ve y desactiva; la persona invitada solo lee la suya
+      // y la marca como usada al entrar (junto con su registro de integrante).
+      match /invites/{iid} {
+        allow list, delete: if isAdmin();
+        allow get: if isAdmin() || (myEmail() != '' && resource.data.email == myEmail());
+        allow create: if isAdmin() && iid.size() >= 20
+          && request.resource.data.keys().hasOnly(['email', 'state', 'by', 'createdAt'])
+          && request.resource.data.email is string && request.resource.data.email.size() <= 120
+          && request.resource.data.email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$')
+          && request.resource.data.state == 'pending'
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        // Administración: desactivar (o volver a activar) una que no se ha usado
+        allow update: if isAdmin() && resource.data.state != 'used'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'offAt'])
+          && request.resource.data.state in ['pending', 'off'];
+        // La persona invitada: la gasta al entrar
+        allow update: if myEmail() != '' && resource.data.email == myEmail()
+          && resource.data.state == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'usedBy', 'usedAt'])
+          && request.resource.data.state == 'used'
+          && request.resource.data.usedBy == request.auth.uid
+          && request.resource.data.usedAt == request.time
+          && existsAfter(/databases/$(database)/documents/reviews/$(rid)/members/$(request.auth.uid));
       }
 
       // Maquetas (datos pequeños) e imágenes (pesadas, se piden una por una)

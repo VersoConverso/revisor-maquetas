@@ -100,7 +100,7 @@ admins/{uid}                      id y nombre de cada administrador (cada uno se
 cd tools && npm install            # solo para pruebas y para reconstruir js/vendor
 npx firebase emulators:start --only auth,firestore --project revisor-maquetas   # en la raíz, necesita Java 11+
 NODE_PATH=tools/node_modules node test/rules.test.cjs   # 100 pruebas de reglas
-cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py && python3 e2e.py && python3 pin_test.py && python3 e2e.py && python3 ideas_test.py && python3 e2e.py && python3 rename_test.py && python3 e2e.py && python3 avisos_test.py   # (undo_test usa la revisión que deja e2e)
+cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py && python3 e2e.py && python3 pin_test.py && python3 e2e.py && python3 ideas_test.py && python3 e2e.py && python3 rename_test.py && python3 e2e.py && python3 avisos_test.py && python3 e2e.py && python3 invite_test.py   # (undo_test usa la revisión que deja e2e)
 ```
 
 (`pip install playwright`, Chrome instalado; las pruebas usan `?emu=1` en localhost para hablar con el emulador.)
@@ -108,3 +108,7 @@ cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf
 ## Ideas pendientes
 
 Flujo entre pantallas (qué botón lleva a cuál), cuadrícula comparativa de dos versiones, exportar todas las propuestas a CSV, avisos por correo cuando alguien propone, límite de propuestas por persona, App Check.
+
+## Invitaciones de un solo uso
+
+En Ajustes → «Invitar a una cuenta», la administración escribe el correo de Google de una persona y se crea un enlace `#/invitacion/<revisión>/<clave>` (documento `reviews/{rid}/invites/{clave}`: `email`, `state` = pending | used | off, `by`, `createdAt`). Solo sirve con esa cuenta (correo verificado) y se gasta al entrar: en la misma escritura se crea `members/{uid}` (con `invite`, sin `token`) y la invitación pasa a `used`. La administración puede desactivar las que no se han usado (y deshacerlo) o borrarlas de la lista. El enlace general de la revisión sigue igual.

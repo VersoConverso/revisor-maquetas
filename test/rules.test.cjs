@@ -2,7 +2,7 @@
 // Uso: NODE_PATH=/ruta/node_modules node test/rules.test.cjs
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
 const fs = require('fs'); const path = require('path');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, serverTimestamp, deleteField } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, serverTimestamp, deleteField, writeBatch } = require('firebase/firestore');
 let pass = 0, fail = 0;
 async function t(name, p, expectOk) {
   try { await (expectOk ? assertSucceeds(p()) : assertFails(p())); pass++; console.log('PASS', name); }
@@ -201,6 +201,39 @@ const ok = (n, p) => t(n, p, true), no = (n, p) => t(n, p, false);
   await ok('quien avisó lo quita (Deshacer)', () => deleteDoc(doc(m2, 'users/m1/avisos/B4')));
   await no('otro no lo quita', () => deleteDoc(doc(m2, 'users/m1/avisos/B1')));
   await ok('dueño borra su aviso', () => deleteDoc(doc(m1, 'users/m1/avisos/B1')));
+  // --- invitaciones de un solo uso ---
+  const IV = 'inv0123456789abcdefghij', IV2 = 'inv2123456789abcdefghij', IVX = 'invX123456789abcdefghij';
+  const inv = (o = {}) => ({ email: 'ana@gmail.com', state: 'pending', by: 'adm', createdAt: serverTimestamp(), ...o });
+  const ana = user('ana', 'Ana@Gmail.com', true), anaU = user('anaU', 'ana@gmail.com', false), beto = user('beto', 'beto@gmail.com', true);
+  await no('integrante no crea invitaciones', () => setDoc(doc(m1, 'reviews/R2/invites/' + IV), inv({ by: 'm1' })));
+  await no('admin no crea invitación con id corto', () => setDoc(doc(adm, 'reviews/R2/invites/corto'), inv()));
+  await no('admin no crea invitación ya usada', () => setDoc(doc(adm, 'reviews/R2/invites/' + IV), inv({ state: 'used' })));
+  await no('admin no crea invitación con correo raro', () => setDoc(doc(adm, 'reviews/R2/invites/' + IV), inv({ email: 'Ana@Gmail.com' })));
+  await ok('admin crea invitación', () => setDoc(doc(adm, 'reviews/R2/invites/' + IV), inv()));
+  await ok('admin crea otra invitación', () => setDoc(doc(adm, 'reviews/R2/invites/' + IV2), inv()));
+  await ok('admin crea invitación para Beto', () => setDoc(doc(adm, 'reviews/R2/invites/' + IVX), inv({ email: 'beto@gmail.com' })));
+  await ok('admin lista las invitaciones', () => getDocs(collection(adm, 'reviews/R2/invites')));
+  await no('invitada no lista las invitaciones', () => getDocs(collection(ana, 'reviews/R2/invites')));
+  await ok('invitada lee la suya (correo sin importar mayúsculas)', () => getDoc(doc(ana, 'reviews/R2/invites/' + IV)));
+  await no('otra cuenta no lee la invitación ajena', () => getDoc(doc(beto, 'reviews/R2/invites/' + IV)));
+  await no('correo sin verificar no lee la invitación', () => getDoc(doc(anaU, 'reviews/R2/invites/' + IV)));
+  const useInv = (db, uid, iid, m = {}, i = {}) => { const b = writeBatch(db); b.set(doc(db, 'reviews/R2/members/' + uid), { name: 'Ana', invite: iid, anon: false, joinedAt: serverTimestamp(), ...m }); b.update(doc(db, 'reviews/R2/invites/' + iid), { state: 'used', usedBy: uid, usedAt: serverTimestamp(), ...i }); return b.commit(); };
+  await no('otra cuenta no entra con la invitación ajena', () => useInv(beto, 'beto', IV));
+  await no('no entra sin marcarla usada', () => setDoc(doc(ana, 'reviews/R2/members/ana'), { name: 'Ana', invite: IV, anon: false, joinedAt: serverTimestamp() }));
+  await no('no la marca usada por otra persona', () => useInv(ana, 'ana', IV, {}, { usedBy: 'beto' }));
+  await no('no la gasta sin entrar', () => updateDoc(doc(ana, 'reviews/R2/invites/' + IV), { state: 'used', usedBy: 'ana', usedAt: serverTimestamp() }));
+  await no('no entra con invitación y token a la vez', () => useInv(ana, 'ana', IV, { token: 'tok2' }));
+  await ok('admin desactiva una invitación', () => updateDoc(doc(adm, 'reviews/R2/invites/' + IVX), { state: 'off', offAt: serverTimestamp() }));
+  await no('Beto no entra con la invitación desactivada', () => useInv(beto, 'beto', IVX));
+  await ok('admin la vuelve a activar', () => updateDoc(doc(adm, 'reviews/R2/invites/' + IVX), { state: 'pending' }));
+  await ok('invitada entra con su invitación (y se gasta)', () => useInv(ana, 'ana', IV));
+  await ok('la invitada ya lee la revisión', () => getDoc(doc(ana, 'reviews/R2')));
+  await no('no se vuelve a usar', () => updateDoc(doc(ana, 'reviews/R2/invites/' + IV), { state: 'used', usedBy: 'ana', usedAt: serverTimestamp() }));
+  await no('admin no reactiva una usada', () => updateDoc(doc(adm, 'reviews/R2/invites/' + IV), { state: 'pending' }));
+  await ok('ya integrante gasta otra invitación suya sin crear registro', () => updateDoc(doc(ana, 'reviews/R2/invites/' + IV2), { state: 'used', usedBy: 'ana', usedAt: serverTimestamp() }));
+  await ok('admin borra una invitación', () => deleteDoc(doc(adm, 'reviews/R2/invites/' + IVX)));
+  await no('invitada no borra invitaciones', () => deleteDoc(doc(ana, 'reviews/R2/invites/' + IV)));
+
   await ok('admin cierra la revisión y los demás ya no escriben', () => updateDoc(doc(adm, 'reviews/R1'), { locked: true }));
   await no('tras cerrar, integrante no propone', () => setDoc(doc(m1, 'reviews/R1/notes/C20'), note()));
   await ok('tras cerrar, admin sigue revisando', () => updateDoc(doc(adm, 'reviews/R1/notes/N1'), { status: 'aprobado' }));
