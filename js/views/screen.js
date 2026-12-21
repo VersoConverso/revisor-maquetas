@@ -166,13 +166,14 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   zLbl.addEventListener('click', () => setZoom(S.z <= minZ() + 0.001 ? 1 : minZ()));
   // Pellizcar con dos dedos (con «Mover») y Ctrl + rueda en la computadora
   let pinch = null; const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-  stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && S.mode === 'ver') { pinch = { d: dist(e.touches[0], e.touches[1]) || 1, z: S.z }; e.preventDefault(); } }, { passive: false });
+  stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && S.mode === 'ver') { pinch = { d: dist(e.touches[0], e.touches[1]) || 1, z: S.z }; stage.style.overflow = 'hidden'; e.preventDefault(); } }, { passive: false });
   stage.addEventListener('touchmove', (e) => {
     if (!pinch || e.touches.length !== 2) return; e.preventDefault();
     const [a, b] = e.touches; const r = stage.getBoundingClientRect();
     setZoom(pinch.z * dist(a, b) / pinch.d, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
   }, { passive: false });
-  stage.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; });
+  stage.addEventListener('touchend', (e) => { if (e.touches.length < 2 && pinch) { pinch = null; stage.style.overflow = ''; } });
+  stage.addEventListener('touchcancel', () => { pinch = null; stage.style.overflow = ''; });
   stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); const r = stage.getBoundingClientRect(); setZoom(S.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   // La maqueta ocupa el alto libre entre la barra de arriba y las herramientas
   function fitStage() {
