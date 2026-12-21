@@ -29,7 +29,7 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 
 Recomendado: en **Google Cloud → APIs y servicios → Credenciales**, limitar la clave de API del navegador a los sitios `https://versoconverso.github.io/*`, `https://revisor-maquetas.firebaseapp.com/*` y `http://localhost/*`.
 
-Administradores: el dueño fijo es isperval@gmail.com (en `firestore.rules` y `js/config.js`). Los demás se agregan y quitan desde la pantalla **Usuarios** (inicio → «Usuarios»), que guarda `roles/{correo}`; cualquier administrador puede cambiar roles, pero nadie le quita el rol al dueño. Ahí también se asignan proyectos (todas sus revisiones, también las nuevas) y revisiones sueltas a cada revisor, que así entra sin enlace.
+Administradores: el dueño fijo es isperval@gmail.com (en `firestore.rules` y `js/config.js`). Los demás se agregan y quitan desde la pantalla **Usuarios** (inicio → «Usuarios»), que guarda `roles/{correo}`; cualquier administrador puede cambiar roles, pero nadie le quita el rol al dueño. Con «+ Usuario» se agrega a alguien por correo antes de que entre (`altas/{correo}`; al entrar se registra en lo que se le asignó) y con el cesto se elimina: pierde rol y accesos, sus propuestas se conservan. Ahí también se asignan proyectos (todas sus revisiones, también las nuevas) y revisiones sueltas a cada revisor, que así entra sin enlace.
 
 ## Formato del PDF
 

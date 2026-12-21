@@ -1,5 +1,6 @@
 import { el, icon, sheet, toast, promptSheet, confirmSheet, randomToken, fmtDate } from '../util.js';
-import { F, db, dref, col, ts, me, getAllDocs } from '../fb.js';
+import { claimAlta } from '../altas.js';
+import { F, auth, db, dref, col, ts, me, getAllDocs } from '../fb.js';
 import { go, render, accountMenu } from '../app.js';
 import { avisosBtn } from '../avisos.js';
 import { closeReview } from '../store.js';
@@ -20,6 +21,7 @@ export default async (app) => {
 };
 
 async function memberHome(page, u) {
+  await claimAlta(auth.currentUser); // revisiones que le asignaron antes de su primera entrada
   const list = await getAllDocs(F.query(col('users', u.uid, 'joined'), F.orderBy('joinedAt', 'desc')));
   page.append(el('h2', { text: 'Mis revisiones' }));
   if (!list.length) { page.append(el('div', { class: 'empty' }, icon('link', 28), el('p', { text: 'Aún no tienes revisiones.' }), el('p', { class: 'muted', text: 'Abre el enlace que te compartieron y aparecerá aquí.' }))); return; }
@@ -95,11 +97,7 @@ function newReview(p) {
         b.set(dref('reviews', ref.id, 'secret', 'share'), { token: randomToken() });
         await b.commit();
         // Quienes tienen asignado todo el proyecto entran también a esta revisión
-        if ((p.assigned || []).length) {
-          const { grantReview } = await import('./users.js');
-          const r = { id: ref.id, name: name.value.trim(), projectName: p.name };
-          for (const uid of p.assigned) { const ud = await F.getDoc(dref('users', uid)).catch(() => null); await grantReview(uid, ud?.data()?.name, r).catch((e) => console.warn(e)); }
-        }
+        if ((p.assigned || []).length) await (await import('./users.js')).grantToAssigned(p, { id: ref.id, name: name.value.trim(), projectName: p.name }).catch((e) => console.warn(e));
         close(); go('#/r/' + ref.id); } } })));
   });
 }

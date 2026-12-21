@@ -86,9 +86,25 @@ service cloud.firestore {
       allow delete: if isAdmin() && email != 'isperval@gmail.com';
     }
 
+    // ---------- Altas: personas agregadas por correo que aún no han entrado ----------
+    match /altas/{email} {
+      allow get: if isAdmin() || (myEmail() != '' && myEmail() == email);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$') && email.size() <= 120
+        && request.resource.data.keys().hasOnly(['reviews', 'by', 'at'])
+        && request.resource.data.reviews is list && request.resource.data.reviews.size() <= 500
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+      // La persona la borra al entrar, cuando ya quedó registrada en sus revisiones
+      allow delete: if isAdmin() || (myEmail() != '' && myEmail() == email);
+    }
+
     match /users/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
-      allow delete: if signedIn() && request.auth.uid == uid;
+      // La administración puede eliminar a cualquiera menos al dueño
+      allow delete: if (signedIn() && request.auth.uid == uid)
+        || (isAdmin() && resource.data.get('email', '').lower() != 'isperval@gmail.com');
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'email', 'updatedAt'])
         && shortStr(request.resource.data.name, 60)
@@ -198,6 +214,12 @@ service cloud.firestore {
                && get(revPath(rid)).data.get('shareEnabled', false) == true
                && request.resource.data.token == get(/databases/$(database)/documents/reviews/$(rid)/secret/share).data.token)
             || (!('token' in request.resource.data) && request.resource.data.anon == false && inviteJoinOk(rid, uid)));
+        // Agregada por correo antes de entrar: se registra sola en las revisiones de su alta
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'alta', 'anon', 'joinedAt'])
+          && request.resource.data.alta == true && request.resource.data.anon == false
+          && shortStr(request.resource.data.name, 60) && request.resource.data.name.size() > 0
+          && myEmail() != '' && rid in get(/databases/$(database)/documents/altas/$(myEmail())).data.reviews;
         // Asignada por la administración desde «Usuarios» (sin enlace)
         allow create: if isAdmin()
           && request.resource.data.keys().hasOnly(['name', 'assigned', 'anon', 'joinedAt'])

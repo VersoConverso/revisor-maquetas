@@ -2,6 +2,7 @@ import { el, $, clear, icon, toast } from './util.js';
 import { state, onAuth, me, auth, F, pageView } from './fb.js';
 import { APP_NAME } from './config.js';
 import './prefs.js';
+import { claimAlta } from './altas.js';
 
 const routes = [];
 // kind = nombre de la pantalla para las estadísticas, sin ids ni enlaces (p. ej. /r/:rid/s/:sid → r/s)
@@ -51,6 +52,8 @@ export function accountMenu() {
 window.addEventListener('hashchange', render);
 onAuth((u) => {
   render();
+  // Agregada por correo antes de entrar: si abrió directo una revisión, se vuelve a pintar ya con acceso
+  claimAlta(u).then((n) => { if (n && location.hash.startsWith('#/r/')) render(); });
   // Su ficha (nombre y correo) para que la administración la vea en «Usuarios»; una vez por sesión
   if (u && !u.isAnonymous && u.email) {
     const k = 'rm-prof-' + u.uid;
