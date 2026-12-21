@@ -21,6 +21,8 @@ export function paintStrokes(ctx, W, H, strokes, alpha = 1) {
   ctx.restore();
 }
 
+// Zoom que se lleva al pasar directo a otra maqueta (flechas, deslizar, teclado o enlace de código)
+let carryZoom = null;
 route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const u = me(); if (!u) { go('#/entrar?next=' + encodeURIComponent(location.hash)); return; }
   await openReview(rid);
@@ -29,7 +31,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const idx = store.screens.findIndex((x) => x.id === sid);
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, z: 1, cur: null, hist: [], redo: [],
+  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, z: 0, cur: null, hist: [], redo: [],
     draft: { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] } };
   // Historial de marcas del borrador (pin y trazos) para Deshacer / Rehacer
   const snapOf = () => JSON.stringify({ pin: S.draft.pin, strokes: S.draft.strokes });
@@ -132,7 +134,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   async function goTo(target) {
     if (!target) return;
     if (hasDraft() && !(await confirmSheet({ title: '¿Pasar a otra maqueta?', text: 'Tienes marcas sin guardar; se perderán.', ok: 'Pasar' }))) return;
-    go('#/r/' + rid + '/s/' + target.id);
+    keepZoom(); go('#/r/' + rid + '/s/' + target.id);
   }
   const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet')) return; if (e.key === 'ArrowLeft') goTo(prev); else if (e.key === 'ArrowRight') goTo(next); };
   document.addEventListener('keydown', onKey); onLeave(() => document.removeEventListener('keydown', onKey));
@@ -153,7 +155,6 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     const fx = (stage.scrollLeft + cx) / Math.max(1, stageIn.offsetWidth), fy = (stage.scrollTop + cy) / Math.max(1, stageIn.offsetHeight);
     S.z = z; stageIn.style.width = Math.round(stage.clientWidth * z) + 'px';
     stage.scrollLeft = fx * stageIn.offsetWidth - cx; stage.scrollTop = fy * stageIn.offsetHeight - cy;
-    try { localStorage.setItem('rm-zoom', z <= mn + 0.001 && mn < 1 ? 'toda' : ''); } catch {}
     paintZoom(); draw();
   }
   function paintZoom() {
@@ -306,7 +307,11 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   if (!isLocked() && !localStorage.getItem('rm-guia')) { try { localStorage.setItem('rm-guia', '1'); } catch {} guide(); }
 
   document.body.classList.add('has-tb'); onLeave(() => document.body.classList.remove('has-tb'));
-  if (localStorage.getItem('rm-zoom') === 'toda') S.z = 0;
+  // Siempre empieza con la maqueta completa; si vienes de otra maqueta, conserva el zoom que traías
+  if (carryZoom != null) { S.z = carryZoom === 'toda' ? 0 : carryZoom; carryZoom = null; }
+  function keepZoom() { carryZoom = S.z <= minZ() + 0.001 ? 'toda' : S.z; }
+  const onLink = (e) => { if (e.target.closest?.('a[href^="#/r/' + rid + '/s/"]')) keepZoom(); };
+  app.addEventListener('click', onLink, true); onLeave(() => app.removeEventListener('click', onLink, true));
   setMode(); paintToolbar(); paintNotes(); draw();
   const off = onChange(() => { paintNotes(); draw(); paintToolbar(); });
   onLeave(off);
