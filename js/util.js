@@ -102,7 +102,7 @@ export function sheet(build, { onClose } = {}) {
   const body = el('div', { class: 'sheet-body' });
   box.append(grab, body); back.append(box);
   const close = () => { back.remove(); document.removeEventListener('keydown', esc); onClose && onClose(); };
-  const esc = (e) => { if (e.key === 'Escape') close(); };
+  const esc = (e) => { if (e.key === 'Escape' && back === [...document.querySelectorAll('.sheet-back')].pop()) close(); }; // solo la hoja de arriba
   back.addEventListener('click', (e) => { if (e.target === back) close(); });
   grab.addEventListener('click', close);
   document.addEventListener('keydown', esc);

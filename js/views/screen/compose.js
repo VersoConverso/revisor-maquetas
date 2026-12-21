@@ -43,7 +43,7 @@ export function setupCompose(C) {
   C.composerPanel = () => {
     const title = S.draft.editId ? (S.draft.pin ? 'Editar el ' + pinWord() : 'Editar propuesta') : (S.draft.pin ? 'Comentario del ' + pinWord() : 'Tu propuesta');
     const text = C.cText = el('textarea', { class: 'field', rows: 2, maxLength: 2000, value: S.draft.text, 'aria-label': 'Comentario',
-      placeholder: S.draft.pin ? 'Escribe qué cambiarías en este punto. Por ejemplo: «Este botón debería ser más grande».' : 'Cuéntanos el cambio con tus palabras.' });
+      placeholder: S.draft.pin ? 'Escribe qué cambiarías en este punto. Ej. «Este botón debería ser más grande».' : 'Cuéntanos el cambio con tus palabras.' });
     text.addEventListener('input', () => { S.draft.text = text.value; });
     return el('div', { class: 'composer' },
       el('div', { class: 'composer-head' }, el('strong', { text: title }), S.draft.pin ? el('span', { class: 'muted small', text: 'Mantén el pin para moverlo' }) : null),
@@ -53,7 +53,7 @@ export function setupCompose(C) {
   // Hoja para proponer sin pin (solo trazos o solo texto)
   C.compose = () => {
     sheet((b, close) => {
-      const text = el('textarea', { class: 'field', rows: 5, maxLength: 2000, placeholder: 'Cuéntanos el cambio con tus palabras. Por ejemplo: «El botón verde debería ser más grande».', value: S.draft.text });
+      const text = el('textarea', { class: 'field', rows: 5, maxLength: 2000, placeholder: 'Cuéntanos el cambio con tus palabras. Ej. «El botón verde debería ser más grande».', value: S.draft.text });
       const info = [S.draft.pin ? '1 pin' : null, S.draft.strokes.length ? S.draft.strokes.length + (S.draft.strokes.length === 1 ? ' trazo' : ' trazos') : null].filter(Boolean).join(' y ');
       b.append(el('h2', { text: 'Tu propuesta' }),
         info ? el('p', { class: 'muted small', text: 'Va con ' + info + ' sobre la maqueta.' }) : el('p', { class: 'muted small', text: 'Sin marcas. Puedes agregar pin o trazos antes de guardar.' }),

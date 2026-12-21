@@ -73,7 +73,7 @@ function projectMenu(p, rs) {
 }
 function newReview(p) {
   sheet((b, close) => {
-    const name = el('input', { class: 'field', placeholder: 'Por ejemplo: Diseño 2.0', maxLength: 80 });
+    const name = el('input', { class: 'field', placeholder: 'Ej. Diseño 2.0', maxLength: 80 });
     b.append(el('h2', { text: 'Nueva revisión de ' + p.name }), el('p', { class: 'muted', text: 'Una revisión es una versión del diseño con sus maquetas.' }), name,
       el('div', { class: 'row end' }, el('button', { class: 'btn primary', text: 'Crear', on: { click: async () => {
         if (!name.value.trim()) return;
