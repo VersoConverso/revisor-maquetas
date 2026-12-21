@@ -71,8 +71,11 @@ onAuth((user) => {
   if (u?.admin) F.setDoc(dref('admins', u.uid), { name: cut(u.name, 60), at: ts() }).catch(() => {});
 });
 
-const linkOf = (a) => a.t === 'revision' ? a.link
-  : a.sid && a.sid !== '_nuevo' ? `#/r/${a.rid}/s/${a.sid}?n=${a.nid}` : `#/r/${a.rid}?t=cambios`;
+const linkOf = (a) => {
+  if (a.t === 'revision') return a.link;
+  const r = ['respuesta', 'contesto'].includes(a.t) ? '&r=1' : ''; // abre las respuestas para ver lo que te escribieron
+  return a.sid && a.sid !== '_nuevo' ? `#/r/${a.rid}/s/${a.sid}?n=${a.nid}${r}` : `#/r/${a.rid}?t=cambios&n=${a.nid}${r}`;
+};
 const markRead = (a) => (a.read ? null : F.updateDoc(dref('users', S.uid, 'avisos', a.id), { read: true }).catch(() => {}));
 
 export function avisosBtn() {

@@ -8,6 +8,11 @@ def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
 badge=lambda pg: (pg.locator('.bell .badge').first.text_content() or '').strip() if pg.locator('.bell .badge:not([hidden])').count() else ''
 def open_avisos(pg): pg.click('.bell'); pg.wait_for_selector('.sheet .avisos'); time.sleep(.3); return pg.locator('.sheet .aviso').all_inner_texts()
 def close(pg): pg.keyboard.press('Escape'); time.sleep(.3)
+
+def visible_full(pg,sel):
+    return pg.evaluate("""s=>{const n=document.querySelector(s); if(!n) return 'sin tarjeta'; const r=n.getBoundingClientRect();
+      const top=document.querySelector('.topbar').getBoundingClientRect().bottom; const tb=document.querySelector('.toolbar');
+      const bot=tb?tb.getBoundingClientRect().top:innerHeight; return (r.top>=top-1&&r.bottom<=bot+1)?'ok':[r.top,r.bottom,top,bot].map(Math.round).join(',')}""",sel)
 with sync_playwright() as p:
     b=browser(p)
     ca,ad,errs=page_for(b); ca.set_default_timeout(15000)
@@ -25,7 +30,8 @@ with sync_playwright() as p:
     items=open_avisos(ad); print(items); ok(any('Carla propuso un cambio en L2' in x and 'Más espacio' in x for x in items),'aviso «Carla propuso un cambio en L2» con el texto')
     ad.locator('.sheet .aviso:has-text("Más espacio")').click(); ad.wait_for_selector('.stage-in img'); time.sleep(1)
     ok('/s/' in ad.evaluate('location.hash') and '?n=' in ad.evaluate('location.hash'),'tocar el aviso abre la maqueta con la propuesta')
-    ok(ad.locator('.nitem.sel, .nitem.selected, .nitem[aria-current]').count()>=0,'(propuesta señalada)')
+    ok(ad.locator('.nitem.flash').count()==1,'la propuesta del aviso se resalta')
+    time.sleep(1); v=visible_full(ad,'.nitem.sel'); ok(v=='ok','la propuesta queda completa a la vista: '+v)
     # pedir detalle → aviso a Carla
     card=ad.locator('.nitem:has-text("Más espacio")')
     card.locator('button:has-text("Pedir detalle")').click(); ad.fill('.sheet textarea','¿Cuánto espacio?'); ad.click('.sheet button:has-text("Enviar")'); time.sleep(1)
@@ -39,6 +45,9 @@ with sync_playwright() as p:
     gc=gu.locator('.nitem:has-text("Más espacio")'); gc.locator('button:has-text("Responder")').click(); gu.fill('.nitem input[placeholder="Escribe una respuesta"]','Unos 8 px más'); gu.click('.nitem button:has-text("Enviar")'); time.sleep(1.5)
     ad.goto(revurl); ad.wait_for_selector('.bell'); time.sleep(1.5)
     items=open_avisos(ad); print(items); ok(any('Carla escribió en una propuesta de L2' in x and 'Unos 8 px' in x for x in items),'aviso de respuesta a la admin')
+    ad.locator('.sheet .aviso:has-text("Unos 8 px")').click(); ad.wait_for_selector('.reply:has-text("Unos 8 px")'); time.sleep(1.5)
+    ok(True,'el aviso de respuesta abre las respuestas'); v=visible_full(ad,'.nitem.sel'); ok(v=='ok','con las respuestas abiertas, la propuesta queda completa a la vista: '+v)
+    ad.goto(revurl); ad.wait_for_selector('.bell'); time.sleep(1); items=open_avisos(ad)
     ad.click('.sheet button:has-text("Marcar todo como leído")'); time.sleep(1); ok(badge(ad)=='','marcar todo como leído')
     close(ad)
     # aprobar con deshacer: el aviso se quita

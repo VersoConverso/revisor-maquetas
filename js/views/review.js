@@ -1,4 +1,4 @@
-import { el, icon, clear, toast, promptSheet } from '../util.js';
+import { el, icon, clear, toast, promptSheet, focusCard } from '../util.js';
 import { me, F, dref } from '../fb.js';
 import { go, topbar, onLeave, accountMenu } from '../app.js';
 import { avisosBtn } from '../avisos.js';
@@ -30,7 +30,7 @@ export default async (app, rid) => {
   const tabs = el('nav', { class: 'tabs', role: 'tablist' });
   const body = el('div', { class: 'page' + (tab === 'maquetas' ? ' wide' : '') });
   app.append(head, tabs, body);
-  const state = { filter: 'todas', text: '', who: 'todas', st: 'todas' };
+  const state = { filter: 'todas', text: '', who: 'todas', st: 'todas', openR: q.get('r') ? q.get('n') : null };
 
   async function paint() {
     clear(tabs).append(...TABS.filter((t) => t[2] !== 'admin' || u.admin).map(([k, label]) => el('button', { class: 'tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': tab === k, on: { click: () => { tab = k; sessionStorage.setItem('tab:' + rid, k); paint(); } } },
@@ -47,6 +47,9 @@ export default async (app, rid) => {
   const off = onChange(() => { if (['maquetas', 'cambios', 'revisar'].includes(tab)) paint(); });
   onLeave(() => { off(); });
   await paint();
+  // Desde un aviso: la propuesta queda completa a la vista y se resalta
+  const nid = q.get('n');
+  if (nid && tab === 'cambios') setTimeout(() => focusCard(body.querySelector('[data-id="' + nid + '"]')), state.openR ? 700 : 350);
 };
 const badge = (n) => n ? el('span', { class: 'badge', text: n }) : null;
 
@@ -113,7 +116,7 @@ function cambios(body, st, u) {
     if (st.st !== 'todas') ns = ns.filter((n) => n.status === st.st);
     clear(list);
     if (!ns.length) { list.append(el('div', { class: 'empty' }, icon('msg', 28), el('p', { text: store.notes.length ? 'No hay propuestas con ese filtro.' : 'Aún no hay propuestas.' }), el('p', { class: 'muted', text: st.who === 'nuevas' ? 'Toca «Proponer algo nuevo» para sugerir una función o una maqueta que falta.' : 'Abre una maqueta y toca «Comentar aquí» o «Dibujar» para proponer un cambio.' }))); return; }
-    list.append(...ns.map((n) => noteCard(n, { showScreen: true })));
+    list.append(...ns.map((n) => noteCard(n, { showScreen: true, openReplies: n.id === st.openR })));
   };
   const nuevo = isLocked() ? null : el('button', { class: 'btn ghost block', on: { click: () => ideaSheet() } }, icon('plus', 18), 'Proponer algo nuevo');
   body.append(el('p', { class: 'muted small', text: 'Todas las propuestas de esta revisión. Toca el nombre de la maqueta para ir a ella. Para algo que todavía no tiene maqueta, usa «Proponer algo nuevo».' }), nuevo, chips, list); draw();

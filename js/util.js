@@ -231,3 +231,22 @@ export async function makeZip(files) { // files: [{name, data: Uint8Array|Blob|s
 }
 
 export function slug(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'archivo'; }
+
+// Lleva una tarjeta a la vista completa (entre la barra de arriba y la de herramientas) y la resalta con un brillo suave.
+export function focusCard(node) {
+  if (!node || !node.isConnected) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const side = node.closest('.side');
+  if (side && side.scrollHeight > side.clientHeight + 2 && getComputedStyle(side).overflowY !== 'visible') {
+    node.scrollIntoView({ block: node.offsetHeight > side.clientHeight ? 'start' : 'center', behavior: reduce ? 'auto' : 'smooth' });
+  } else {
+    const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+    const tb = document.querySelector('.toolbar');
+    const bottom = tb ? tb.getBoundingClientRect().top : innerHeight;
+    const avail = bottom - top - 24, r = node.getBoundingClientRect();
+    const want = r.height > avail ? top + 12 : top + 12 + (avail - r.height) / 2;
+    window.scrollBy({ top: r.top - want, behavior: reduce ? 'auto' : 'smooth' });
+  }
+  node.classList.remove('flash'); void node.offsetWidth; node.classList.add('flash');
+  setTimeout(() => node.classList.remove('flash'), 2600);
+}

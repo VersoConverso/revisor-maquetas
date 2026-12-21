@@ -46,6 +46,7 @@ export function noteCard(n, opts = {}) {
   card.append(bar);
   if (u?.admin) card.append(adminBar(n));
   card.append(rbox);
+  if (opts.openReplies) toggleReplies(n, rbox);
   return card;
 }
 

@@ -1,6 +1,6 @@
 // Pantalla de una maqueta: imagen con pines y trazos, propuestas y herramientas.
 // Cada parte vive en js/views/screen/ (zoom, pines, herramientas, barra, escribir) y el menú de admin se carga solo si hace falta.
-import { el, icon, clear, loadImage, linkCodes } from '../util.js';
+import { el, icon, clear, loadImage, linkCodes, focusCard } from '../util.js';
 import { me } from '../fb.js';
 import { go, topbar, onLeave } from '../app.js';
 import { store, openReview, onChange, getShot, notesOf, screenById, pinNumber, isLocked } from '../store.js';
@@ -24,6 +24,7 @@ export default async (app, rid, sid) => {
   const idx = store.screens.findIndex((x) => x.id === sid);
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  const openR = q.get('r') ? q.get('n') : null; // aviso de respuesta: abre las respuestas de esa propuesta
   const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, z: 0, fit: true, cur: null, hist: [], redo: [], composing: false,
     draft: { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] } };
 
@@ -103,7 +104,7 @@ export default async (app, rid, sid) => {
     const ns = notesOf(sid);
     if (!ns.length) notesBox.append(el('div', { class: 'empty' }, icon('pin', 28), el('p', { text: 'Aún no hay propuestas en esta pantalla.' }),
       isLocked() ? null : el('p', { class: 'muted', text: 'Toca «Comentar aquí» abajo y luego el lugar de la maqueta, o usa «Dibujar» para rodear una zona. También puedes solo escribir con «Escribir propuesta».' })));
-    for (const n of ns) notesBox.append(noteCard(n, { selected: S.sel === n.id, onSelect: (x) => select(x.id), onEdit: (x) => C.edit(x) }));
+    for (const n of ns) notesBox.append(noteCard(n, { selected: S.sel === n.id, onSelect: (x) => select(x.id), onEdit: (x) => C.edit(x), openReplies: n.id === openR }));
   }
 
   if (!isLocked() && !localStorage.getItem('rm-guia')) { try { localStorage.setItem('rm-guia', '1'); } catch {} C.guide(); }
@@ -113,5 +114,6 @@ export default async (app, rid, sid) => {
   app.addEventListener('click', onLink, true); onLeave(() => app.removeEventListener('click', onLink, true));
   C.setMode(); C.paintToolbar(); paintNotes(); draw();
   onLeave(onChange(() => { paintNotes(); draw(); C.repaint(); }));
-  if (S.sel) setTimeout(() => notesBox.querySelector('[data-id="' + S.sel + '"]')?.scrollIntoView({ block: 'nearest' }), 100);
+  // Desde un aviso: la propuesta queda completa a la vista y se resalta (espera a que carguen las respuestas)
+  if (S.sel) setTimeout(() => focusCard(notesBox.querySelector('[data-id="' + S.sel + '"]')), openR ? 700 : 350);
 };
