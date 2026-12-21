@@ -1,6 +1,6 @@
 // Barra de herramientas de abajo, deslizar entre maquetas (orillas, recuadro de ayuda y teclado)
 import { el, icon, clear, confirmSheet } from '../../util.js';
-import { go, onLeave } from '../../app.js';
+import { onLeave } from '../../app.js';
 import { isLocked } from '../../store.js';
 import { COLORES } from '../../config.js';
 
@@ -49,10 +49,14 @@ export function setupToolbar(C) {
         el('button', { class: 'btn primary block', on: { click: () => C.compose() } }, icon(C.hasDraft() ? 'check' : 'plus', 18), C.hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta')];
     }
     toolbar.append(...parts.filter(Boolean));
-    C.paintEdges(); C.fitStage();
+    C.syncTyping(); C.paintEdges(); C.fitStage();
   };
   // No se reconstruye la barra mientras se escribe en la caja del comentario (se perdería el cursor)
-  C.repaint = () => { if (S.composing && toolbar.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return; C.paintToolbar(); };
+  C.repaint = () => { if (S.composing && toolbar.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') {
+      const b = (l) => toolbar.querySelector('button[aria-label="' + l + '"]');
+      if (b('Deshacer')) { b('Deshacer').disabled = !S.hist.length; b('Rehacer').disabled = !S.redo.length; } return;
+    }
+    C.paintToolbar(); };
 
   // Deslizar desde las orillas de la pantalla (solo con «Mover») pasa a la maqueta anterior o siguiente
   const edges = ['l', 'r'].map((side) => {
@@ -75,7 +79,8 @@ export function setupToolbar(C) {
   C.goTo = async (target) => {
     if (!target) return;
     if (C.hasDraft() && !(await confirmSheet({ title: '¿Pasar a otra maqueta?', text: 'Tienes marcas sin guardar; se perderán.', ok: 'Pasar' }))) return;
-    C.keepZoom(); go('#/r/' + rid + '/s/' + target.id);
+    // Sin sumar al historial: «regresar» del teléfono vuelve a la lista, no a cada maqueta recorrida
+    C.keepZoom(); location.replace('#/r/' + rid + '/s/' + target.id);
   };
   const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet')) return; if (e.key === 'ArrowLeft') C.goTo(prev); else if (e.key === 'ArrowRight') C.goTo(next); };
   document.addEventListener('keydown', onKey); onLeave(() => document.removeEventListener('keydown', onKey));

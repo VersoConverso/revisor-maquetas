@@ -6,13 +6,14 @@ import { store, openReview, onChange, closeReview, getShot, notesOf, isIdea, isL
 import { ideaSheet } from '../ideas.js';
 import { noteCard } from '../notecard.js';
 import { ESTADOS } from '../config.js';
+import { saveReview, takeReturn } from '../scrollback.js';
 
 const TABS = [['maquetas', 'Maquetas'], ['cambios', 'Propuestas'], ['revisar', 'Revisar', 'admin'], ['prompt', 'Mensaje para Claude', 'admin'], ['ajustes', 'Ajustes', 'admin']];
 
 export default async (app, rid) => {
   const u = me(); if (!u) { go('#/entrar?next=' + encodeURIComponent(location.hash)); return; }
   await openReview(rid);
-  let rv = store.review;
+  let rv = store.review; const hash = location.hash;
   // El nombre del proyecto se copia en cada revisión: si cambió, se pone al día (administración en la revisión; el resto en su lista)
   try {
     if (u.admin && rv.projectId) {
@@ -24,13 +25,15 @@ export default async (app, rid) => {
     }
   } catch (e) { console.error(e); }
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  let tab = q.get('t') || sessionStorage.getItem('tab:' + rid) || 'maquetas';
+  // Un enlace que pide algo concreto (un aviso o una pestaña) manda sobre el lugar guardado
+  const ret = takeReturn(rid), back = ret && !q.get('n') && (!q.get('t') || ret.hash === location.hash) ? ret : null;
+  let tab = back?.tab || q.get('t') || sessionStorage.getItem('tab:' + rid) || 'maquetas';
   if (!TABS.find((t) => t[0] === tab && (t[2] !== 'admin' || u.admin))) tab = 'maquetas';
   const head = topbar({ title: rv.name, sub: rv.projectName + (rv.locked ? ' · cerrada, solo lectura' : ''), back: '#/', actions: [avisosBtn(), accountMenu()] });
   const tabs = el('nav', { class: 'tabs', role: 'tablist' });
   const body = el('div', { class: 'page' + (tab === 'maquetas' ? ' wide' : '') });
   app.append(head, tabs, body);
-  const state = { filter: 'todas', text: '', who: 'todas', st: 'todas', openR: q.get('r') ? q.get('n') : null };
+  const state = { filter: 'todas', text: '', who: 'todas', st: 'todas', openR: q.get('r') ? q.get('n') : null, ...(back?.st || {}) };
 
   async function paint() {
     clear(tabs).append(...TABS.filter((t) => t[2] !== 'admin' || u.admin).map(([k, label]) => el('button', { class: 'tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': tab === k, on: { click: () => { tab = k; sessionStorage.setItem('tab:' + rid, k); paint(); } } },
@@ -49,8 +52,19 @@ export default async (app, rid) => {
     }
   }
   const off = onChange(() => { if (['maquetas', 'cambios', 'revisar'].includes(tab)) paint(); });
-  onLeave(() => { off(); });
+  onLeave(() => { off(); saveReview(rid, { hash, tab, y: window.scrollY, st: { ...state } }); });
   await paint();
+  if (!app.isConnected) return;
+  // Al regresar de una maqueta: mismo lugar de la lista; si se regresa desde otra maqueta, esa queda a la vista
+  if (back) {
+    window.scrollTo(0, back.y || 0);
+    const tile = tab === 'maquetas' && [...body.querySelectorAll('.tile')].find((t) => t.dataset.sid === back.sid);
+    if (tile) {
+      const r = tile.getBoundingClientRect(), top = head.offsetHeight;
+      if (r.bottom < top + 60 || r.top > innerHeight - 60) window.scrollBy(0, r.top + r.height / 2 - innerHeight / 2);
+    }
+    return;
+  }
   // Desde un aviso: la propuesta queda completa a la vista y se resalta
   const nid = q.get('n');
   if (nid && tab === 'cambios') setTimeout(() => focusCard(body.querySelector('[data-id="' + nid + '"]')), state.openR ? 700 : 350);
@@ -99,7 +113,7 @@ function maquetas(body, st) {
       if (s.section !== last) { last = s.section; grid.append(el('div', { class: 'sec-title', text: s.section || 'Maquetas' })); g = el('div', { class: 'grid' }); grid.append(g); }
       const n = cnt(s);
       const th = el('div', { class: 'thumb' }); if (s.thumb) th.style.backgroundImage = 'url(' + s.thumb + ')';
-      g.append(el('a', { class: 'tile', href: '#/r/' + store.rid + '/s/' + s.id }, s.changed ? el('span', { class: 'tag', text: 'Cambió' }) : null, n ? el('span', { class: 'tag cnt', text: n }) : null, th,
+      g.append(el('a', { class: 'tile', 'data-sid': s.id, href: '#/r/' + store.rid + '/s/' + s.id }, s.changed ? el('span', { class: 'tag', text: 'Cambió' }) : null, n ? el('span', { class: 'tag cnt', text: n }) : null, th,
         el('div', { class: 'meta' }, el('div', { class: 'code', text: s.code }), el('div', { class: 'ttl', text: s.title }))));
     }
   };

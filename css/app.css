@@ -216,3 +216,15 @@ body.has-tb #toast.act{bottom:calc(250px + env(safe-area-inset-bottom))}
 .check.sub{padding-left:var(--s5)}.check.dim{opacity:.55}
 .user-row .chip{display:inline-flex;align-items:center;justify-content:center;cursor:default;flex:none}
 .user-row{align-items:center}
+/* Pin junto al borde de arriba: cuelga del punto para no salirse de la maqueta */
+.pin.up{margin-top:-1px;transform-origin:50% 0}.pin.up svg{transform:rotate(180deg)}
+.pin.up text{transform:rotate(180deg);transform-origin:15px 15px}.pin.up.lift::after{bottom:auto;top:-3px}
+/* Escribir con el teclado abierto: maqueta fija arriba y caja de texto pegada al teclado */
+.stage{overscroll-behavior:contain}
+body.typing{overflow:hidden}body.typing .topbar{visibility:hidden}body.typing .edge{display:none}
+body.typing .stage-wrap{position:fixed;left:0;right:0;z-index:16;padding:var(--s2);background:var(--bg);max-width:none}
+body.typing .viewer .side{visibility:hidden}body.typing .stage canvas{pointer-events:none!important}
+body.typing .toolbar{position:fixed;left:0;right:0;bottom:auto;z-index:17;padding-bottom:var(--s2)}
+body.typing .toolbar .trow{display:none}
+/* El nombre del proyecto se toca para editarlo */
+.proj-name{font:inherit;color:inherit;background:none;border:0;padding:var(--s2) 0;margin:0;text-align:left;cursor:pointer;min-height:44px;overflow-wrap:anywhere}

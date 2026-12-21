@@ -64,6 +64,7 @@ export function setupZoom(C) {
 
   // La maqueta ocupa el alto libre entre la barra de arriba y las herramientas
   C.fitStage = () => {
+    if (C.isTyping?.()) return; // con el teclado abierto manda typing.js
     const top = document.querySelector('.topbar')?.offsetHeight || 56;
     const h = Math.max(220, Math.round(innerHeight - top - toolbar.offsetHeight - 24));
     if (Math.abs(stage.offsetHeight - h) > 2) stage.style.height = h + 'px';

@@ -1,6 +1,6 @@
 import { el, icon, sheet, toast, promptSheet, confirmSheet, randomToken, fmtDate } from '../util.js';
 import { F, db, dref, col, ts, me, getAllDocs } from '../fb.js';
-import { go, accountMenu } from '../app.js';
+import { go, render, accountMenu } from '../app.js';
 import { avisosBtn } from '../avisos.js';
 import { closeReview } from '../store.js';
 import { installBlock } from '../install.js';
@@ -41,7 +41,7 @@ async function adminHome(page) {
   for (const p of projects) {
     const rs = reviews.filter((r) => r.projectId === p.id);
     page.append(el('section', { class: 'proj' },
-      el('div', { class: 'row between' }, el('h3', { text: p.name }),
+      el('div', { class: 'row between' }, el('h3', {}, el('button', { class: 'proj-name', title: 'Editar el proyecto', text: p.name, on: { click: () => editProject(p, rs) } })),
         el('div', { class: 'row' },
           el('button', { class: 'iconbtn', 'aria-label': 'Más sobre el proyecto', on: { click: () => projectMenu(p, rs) } }, icon('more')),
           el('button', { class: 'btn ghost sm', on: { click: () => newReview(p) } }, icon('plus', 16), 'Revisión'))),
@@ -57,14 +57,35 @@ async function newProject() {
   await F.addDoc(col('projects'), { name, createdAt: ts(), createdBy: me().uid, promptHeader: '' });
   toast('Proyecto creado'); go('#/'); location.reload();
 }
+async function renameProject(p, rs, n) {
+  await F.updateDoc(dref('projects', p.id), { name: n });
+  // Cada revisión guarda una copia del nombre del proyecto: se actualiza en todas
+  try { const wb = F.writeBatch(db); rs.forEach((r) => wb.update(dref('reviews', r.id), { projectName: n })); if (rs.length) await wb.commit(); } catch (e) { console.error(e); }
+}
+// Al tocar el nombre: nombre e instrucciones base en una sola hoja
+function editProject(p, rs) {
+  sheet((b, close) => {
+    const name = el('input', { class: 'field', id: 'pj-name', value: p.name, maxLength: 80 });
+    const base = el('textarea', { class: 'field', id: 'pj-base', rows: 6, value: p.promptHeader || '', placeholder: 'Ej. «Usa el verde de la app y textos cortos».' });
+    const save = el('button', { class: 'btn primary', text: 'Guardar', on: { click: async () => {
+      const n = name.value.trim(); if (!n) { name.focus(); return; }
+      const t = base.value.trim(); save.disabled = true;
+      try {
+        if (t !== (p.promptHeader || '')) await F.updateDoc(dref('projects', p.id), { promptHeader: t });
+        if (n !== p.name) await renameProject(p, rs, n);
+        close(); toast('Guardado'); render();
+      } catch (e) { console.error(e); toast('No se pudo guardar.', 'err'); save.disabled = false; }
+    } } });
+    b.append(el('h2', { text: 'Proyecto' }), el('label', { class: 'label', htmlFor: 'pj-name', text: 'Nombre' }), name,
+      el('label', { class: 'label', htmlFor: 'pj-base', text: 'Instrucciones base para Claude' }), base,
+      el('p', { class: 'muted small', text: 'Van al inicio de cada mensaje con los cambios aprobados: criterios de diseño, tono, reglas.' }),
+      el('div', { class: 'row end' }, save));
+  });
+}
 function projectMenu(p, rs) {
   sheet((b, close) => {
     b.append(el('h2', { text: p.name }),
-      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Cambiar nombre', value: p.name }); if (n) {
-        await F.updateDoc(dref('projects', p.id), { name: n });
-        // Cada revisión guarda una copia del nombre del proyecto: se actualiza en todas
-        try { const wb = F.writeBatch(db); rs.forEach((r) => wb.update(dref('reviews', r.id), { projectName: n })); if (rs.length) await wb.commit(); } catch (e) { console.error(e); }
-        location.reload(); } } } }, icon('pencil'), 'Cambiar nombre'),
+      el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Cambiar nombre', value: p.name }); if (n) { await renameProject(p, rs, n); location.reload(); } } } }, icon('pencil'), 'Cambiar nombre'),
       el('button', { class: 'menu-item', on: { click: async () => { close(); const n = await promptSheet({ title: 'Instrucciones base para Claude', multiline: true, value: p.promptHeader || '',
         hint: 'Se ponen al inicio de cada mensaje que armes con los cambios aprobados: criterios de diseño, tono, reglas.', ok: 'Guardar' });
         if (n != null) { await F.updateDoc(dref('projects', p.id), { promptHeader: n }); toast('Guardado'); } } } }, icon('clipboard'), 'Instrucciones base para Claude'),

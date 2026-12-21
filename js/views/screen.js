@@ -14,6 +14,8 @@ import { setupPins } from './screen/pins.js';
 import { setupTools } from './screen/tools.js';
 import { setupToolbar } from './screen/toolbar.js';
 import { setupCompose } from './screen/compose.js';
+import { setupTyping } from './screen/typing.js';
+import { setReturn } from '../scrollback.js';
 
 export default async (app, rid, sid) => {
   const u = me(); if (!u) { go('#/entrar?next=' + encodeURIComponent(location.hash)); return; }
@@ -21,6 +23,7 @@ export default async (app, rid, sid) => {
   if (!app.isConnected) return; // ya se pasó a otra pantalla
   const s = screenById(sid);
   if (!s) { app.append(topbar({ title: 'No existe esa maqueta', back: '#/r/' + rid }), el('div', { class: 'page center' }, el('p', { text: 'Puede que la hayan quitado.' }))); return; }
+  setReturn(rid, sid);
   const idx = store.screens.findIndex((x) => x.id === sid);
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -39,13 +42,14 @@ export default async (app, rid, sid) => {
   const C = { app, rid, sid, u, s, prev, next, S, stage, stageIn, img, canvas, pins, toolbar, notesBox, shot: null };
   C.draw = () => draw(); C.paintNotes = () => paintNotes();
 
+  const step = (e, target) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); C.goTo(target); };
   const menuBtn = u.admin ? el('button', { class: 'iconbtn', 'aria-label': 'Más opciones', on: { click: async () => (await import('./screen/adminmenu.js')).adminMenu(C, s) } }, icon('more')) : null;
   app.append(topbar({ title: s.code + ' · ' + s.title, sub: s.section, back: '#/r/' + rid,
     actions: [avisosBtn(), el('button', { class: 'iconbtn', 'aria-label': 'Cómo se usa', title: 'Cómo se usa', on: { click: () => C.guide() } }, icon('help')),
-      prev ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + prev.id, 'aria-label': 'Anterior' }, icon('chevL')) : null,
-      next ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + next.id, 'aria-label': 'Siguiente' }, icon('chevR')) : null, menuBtn] }));
+      prev ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + prev.id, 'aria-label': 'Anterior', on: { click: (e) => step(e, prev) } }, icon('chevL')) : null,
+      next ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + next.id, 'aria-label': 'Siguiente', on: { click: (e) => step(e, next) } }, icon('chevR')) : null, menuBtn] }));
 
-  setupZoom(C); setupPins(C); setupTools(C); setupToolbar(C); setupCompose(C);
+  setupZoom(C); setupPins(C); setupTools(C); setupToolbar(C); setupCompose(C); setupTyping(C);
 
   const layout = el('div', { class: 'viewer' }, el('div', {}, stageWrap), el('div', { class: 'side stack' },
     s.opens || s.next || (u.admin && s.source) ? el('div', { class: 'note' },
@@ -82,14 +86,14 @@ export default async (app, rid, sid) => {
     if (S.showMarks) for (const n of notesOf(sid)) if (n.pin && n.id !== editId) {
       const num = pinNumber(n);
       const p = pinEl(num, { cls: S.sel && S.sel !== n.id ? 'dim' : '', label: 'Propuesta ' + num });
-      p.style.left = n.pin.x * 100 + '%'; p.style.top = n.pin.y * 100 + '%';
+      C.putPin(p, n.pin);
       p.addEventListener('click', () => select(n.id));
       C.bindNotePin(p, n); pins.append(p);
     }
     if (S.draft.pin) {
       const num = C.draftNumber();
       const p = pinEl(num, { cls: 'draft' + (S.lifting ? ' lift' : ''), label: (editId ? 'Pin que editas, número ' : 'Pin nuevo, número ') + num });
-      p.style.left = S.draft.pin.x * 100 + '%'; p.style.top = S.draft.pin.y * 100 + '%';
+      C.putPin(p, S.draft.pin);
       C.bindDraftPin(p); pins.append(p);
     }
   }

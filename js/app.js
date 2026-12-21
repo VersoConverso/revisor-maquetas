@@ -8,6 +8,7 @@ export function route(pattern, loader) { routes.push({ re: new RegExp('^' + patt
 export const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
 export const root = () => $('#app');
 let cleanup = null;
+history.scrollRestoration = 'manual'; // el lugar al regresar lo pone cada pantalla (scrollback.js)
 export function onLeave(fn) { const prev = cleanup; cleanup = () => { try { prev && prev(); } catch {} try { fn(); } catch {} }; }
 
 import { installBlock } from './install.js';

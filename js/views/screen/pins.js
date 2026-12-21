@@ -11,7 +11,8 @@ export const r4 = (n) => Math.round(n * 10000) / 10000;
 export function setupPins(C) {
   const { S, stageIn } = C;
   const where = (e) => { const r = stageIn.getBoundingClientRect(); return { x: r4(clamp01((e.clientX - r.left) / r.width)), y: r4(clamp01((e.clientY - liftOf(e) - r.top) / r.height)) }; };
-  const put = (node, p) => { node.style.left = p.x * 100 + '%'; node.style.top = p.y * 100 + '%'; };
+  // Muy arriba, el pin no cabe: se voltea y cuelga del punto (la punta sigue marcando el lugar exacto)
+  const put = C.putPin = (node, p) => { node.style.left = p.x * 100 + '%'; node.style.top = p.y * 100 + '%'; node.classList.toggle('up', p.y * stageIn.offsetHeight < 40); };
 
   // Mantener ~0,2 s sobre el pin y arrastrar. Un toque corto sigue siendo un toque (seleccionar).
   function bind(node, { enabled, start, move, end }) {
@@ -48,7 +49,7 @@ export function setupPins(C) {
     enabled: () => !isLocked(),
     start: () => C.snap(),
     move: (p, n) => { S.draft.pin = p; put(n, p); },
-    end: (p) => { S.draft.pin = p; C.draw(); C.paintToolbar(); }
+    end: (p) => { S.draft.pin = p; C.draw(); C.repaint(); } // si se está escribiendo, la caja no se toca
   });
 
   // Pin de una propuesta ya guardada: solo quien la hizo, mientras esté en revisión
