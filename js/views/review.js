@@ -35,6 +35,10 @@ export default async (app, rid) => {
   async function paint() {
     clear(tabs).append(...TABS.filter((t) => t[2] !== 'admin' || u.admin).map(([k, label]) => el('button', { class: 'tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': tab === k, on: { click: () => { tab = k; sessionStorage.setItem('tab:' + rid, k); paint(); } } },
       label, k === 'revisar' && u.admin ? badge(store.notes.filter((n) => n.status === 'propuesto').length) : k === 'cambios' ? badge(store.notes.length) : null)));
+    // La pestaña activa siempre a la vista (al recargar, la de Ajustes quedaba fuera, a la derecha)
+    requestAnimationFrame(() => { const on = tabs.querySelector('.tab.on'); if (!on || tabs.scrollWidth <= tabs.clientWidth) return;
+      const left = on.offsetLeft - tabs.offsetLeft, w = on.offsetWidth;
+      if (left < tabs.scrollLeft || left + w > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = Math.max(0, left - (tabs.clientWidth - w) / 2); });
     body.className = 'page' + (tab === 'maquetas' ? ' wide' : '');
     clear(body);
     if (tab === 'maquetas') maquetas(body, state);

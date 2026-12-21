@@ -1,6 +1,6 @@
 // Service worker: guarda la cubierta de la app para abrirla sin conexión.
 // Nunca guarda datos de Firebase ni de Google: esas peticiones pasan de largo.
-const VERSION = 'revisor-v12';
+const VERSION = 'revisor-v13';
 // pdf.js (1,7 MB, solo lo usa quien carga maquetas) no se baja al instalar: se guarda la primera vez que se usa
 const SHELL = ['./', 'index.html', 'privacidad.html', 'manifest.webmanifest', 'icon.svg',
   'css/app.css', 'js/main.js', 'js/routes.js', 'js/app.js', 'js/config.js', 'js/fb.js', 'js/util.js', 'js/store.js', 'js/notecard.js',
