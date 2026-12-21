@@ -31,7 +31,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   const idx = store.screens.findIndex((x) => x.id === sid);
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, z: 0, cur: null, hist: [], redo: [],
+  const S = { mode: 'ver', color: COLORES[0], sel: q.get('n') || null, showMarks: true, z: 0, fit: true, cur: null, hist: [], redo: [],
     draft: { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] } };
   // Historial de marcas del borrador (pin y trazos) para Deshacer / Rehacer
   const snapOf = () => JSON.stringify({ pin: S.draft.pin, strokes: S.draft.strokes });
@@ -163,7 +163,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     const mn = minZ(); z = Math.max(mn, Math.min(MAXZ, z));
     const r = stage.getBoundingClientRect(); cx = cx ?? r.width / 2; cy = cy ?? r.height / 2;
     const fx = (stage.scrollLeft + cx) / Math.max(1, stageIn.offsetWidth), fy = (stage.scrollTop + cy) / Math.max(1, stageIn.offsetHeight);
-    S.z = z; stageIn.style.width = Math.round(stage.clientWidth * z) + 'px';
+    S.z = z; S.fit = mn < 1 && z <= mn + 0.001; stageIn.style.width = Math.round(stage.clientWidth * z) + 'px';
     stage.scrollLeft = fx * stageIn.offsetWidth - cx; stage.scrollTop = fy * stageIn.offsetHeight - cy;
     paintZoom(); draw();
   }
@@ -187,12 +187,26 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   stage.addEventListener('touchend', (e) => { if (e.touches.length < 2 && pinch) { pinch = null; stage.style.overflow = ''; } });
   stage.addEventListener('touchcancel', () => { pinch = null; stage.style.overflow = ''; });
   stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); const r = stage.getBoundingClientRect(); setZoom(S.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  // Doble toque (o doble clic) sobre la maqueta, con «Mover»: alterna entre 100 % y «Toda» la maqueta
+  let lastTap = null, tapDown = null;
+  stage.addEventListener('pointerdown', (e) => { tapDown = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+  stage.addEventListener('pointercancel', () => { tapDown = null; });
+  stage.addEventListener('pointerup', (e) => {
+    const d = tapDown; tapDown = null;
+    if (S.mode !== 'ver' || pinch || !d || e.target.closest?.('.pin, button, a')) { lastTap = null; return; }
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || Date.now() - d.t > 350) { lastTap = null; return; } // fue un arrastre o una pulsación larga
+    const now = Date.now();
+    if (lastTap && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+      lastTap = null; const r = stage.getBoundingClientRect();
+      if (S.z <= minZ() + 0.001 && minZ() < 1) setZoom(1, e.clientX - r.left, e.clientY - r.top); else setZoom(0);
+    } else lastTap = { x: e.clientX, y: e.clientY, t: now };
+  });
   // La maqueta ocupa el alto libre entre la barra de arriba y las herramientas
   function fitStage() {
     const top = document.querySelector('.topbar')?.offsetHeight || 56;
     const h = Math.max(220, Math.round(innerHeight - top - toolbar.offsetHeight - 24));
     if (Math.abs(stage.offsetHeight - h) > 2) stage.style.height = h + 'px';
-    setZoom(S.z);
+    setZoom(S.fit ? 0 : S.z); // si estaba en «Toda», sigue mostrando la maqueta completa aunque cambie el alto libre
   }
   addEventListener('resize', fitStage); onLeave(() => removeEventListener('resize', fitStage));
   function setMode() { paintEdges(); canvas.style.touchAction = S.mode === 'ver' ? 'auto' : 'none'; canvas.style.cursor = S.mode === 'ver' ? 'default' : S.mode === 'pin' ? 'crosshair' : 'crosshair'; canvas.style.pointerEvents = S.mode === 'ver' ? 'none' : 'auto'; }
@@ -318,7 +332,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
 
   document.body.classList.add('has-tb'); onLeave(() => document.body.classList.remove('has-tb'));
   // Siempre empieza con la maqueta completa; si vienes de otra maqueta, conserva el zoom que traías
-  if (carryZoom != null) { S.z = carryZoom === 'toda' ? 0 : carryZoom; carryZoom = null; }
+  if (carryZoom != null) { S.z = carryZoom === 'toda' ? 0 : carryZoom; S.fit = carryZoom === 'toda'; carryZoom = null; }
   function keepZoom() { carryZoom = S.z <= minZ() + 0.001 ? 'toda' : S.z; }
   const onLink = (e) => { if (e.target.closest?.('a[href^="#/r/' + rid + '/s/"]')) keepZoom(); };
   app.addEventListener('click', onLink, true); onLeave(() => app.removeEventListener('click', onLink, true));

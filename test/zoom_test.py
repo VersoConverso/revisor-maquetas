@@ -34,6 +34,13 @@ with sync_playwright() as p:
     pb=pg.locator('.pin.draft').bounding_box(); cx=pb['x']+pb['width']/2
     ok(abs(cx-(box['x']+box['width']*.5))<20,'el pin queda donde se tocó')
     pg.screenshot(path='/tmp/e2e/21_toda.png')
+    # doble clic alterna entre 100 % y «Toda»
+    pg.goto(revurl+'/s/L2'); pg.wait_for_selector('.stage-in img'); time.sleep(1.2)
+    bx=pg.locator('.stage').bounding_box(); dx,dy=bx['x']+bx['width']/2,bx['y']+bx['height']/3
+    pg.mouse.dblclick(dx,dy); time.sleep(.5); ok(lbl()=='100 %','doble clic desde «Toda» pasa a 100 %: '+lbl())
+    pg.mouse.dblclick(dx,dy); time.sleep(.5); ok(lbl()=='Toda','doble clic otra vez vuelve a «Toda»: '+lbl())
+    pg.click('button[aria-label="Dibujar"]'); pg.mouse.dblclick(dx,dy); time.sleep(.4); ok(lbl()=='Toda','con una herramienta de dibujo el doble clic no cambia el zoom: '+lbl())
+    pg.click('button[aria-label="Mover"]')
     # pellizcar con dos dedos (pantalla táctil, dedos casi a la vez y uno detrás del otro)
     ctx2=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True)
     ctx2.add_init_script("try{localStorage.setItem('rm-guia','1')}catch(e){}")
