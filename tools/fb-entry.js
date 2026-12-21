@@ -8,4 +8,5 @@ export {
   getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, addDoc, updateDoc,
   deleteDoc, deleteField, onSnapshot, query, where, orderBy, limit, serverTimestamp, writeBatch, runTransaction, increment
 } from 'firebase/firestore';
-export { getAnalytics, initializeAnalytics, logEvent, isSupported } from 'firebase/analytics';
+// Estadísticas: se descargan aparte, después de mostrar la pantalla (carga diferida)
+export const loadAnalytics = () => import('firebase/analytics');

@@ -31,15 +31,15 @@ with sync_playwright() as p:
     pg.click('button[aria-label="Comentar aquí"]')
     box=pg.locator('.stage-in').bounding_box()
     pg.mouse.click(box['x']+box['width']*0.3, box['y']+box['height']*0.2)
-    pg.wait_for_selector('.sheet:has-text("Tu propuesta")'); pg.keyboard.press('Escape'); time.sleep(.3)
+    pg.wait_for_selector('.composer:has-text("Comentario del pin 1")'); ok(pg.locator('.sheet').count()==0,'al poner el pin no se abre hoja: la caja va abajo'); time.sleep(.3)
     pg.click('button[aria-label="Dibujar"]')
     x0=box['x']+box['width']*0.2; y0=box['y']+box['height']*0.4
     pg.mouse.move(x0,y0); pg.mouse.down()
     for i in range(1,12): pg.mouse.move(x0+i*12,y0+(i%3)*6)
     pg.mouse.up()
     pg.screenshot(path='/tmp/e2e/06_marcas.png')
-    pg.click('button:has-text("Guardar propuesta")'); pg.fill('.sheet textarea','El encabezado verde debería ser más delgado.'); pg.click('.sheet .chip:has-text("Cambiar")')
-    pg.click('.sheet button:has-text("Guardar")'); pg.wait_for_selector('.nitem'); ok(pg.locator('.nitem').count()==1,'propuesta guardada')
+    pg.fill('.composer textarea','El encabezado verde debería ser más delgado.'); pg.click('.composer .chip:has-text("Cambiar")')
+    pg.click('.toolbar .btn.primary:has-text("Guardar")'); pg.wait_for_selector('.nitem'); ok(pg.locator('.nitem').count()==1,'propuesta guardada')
     time.sleep(.8); ok(pg.locator('.pin').count()==1,'pin visible'); pg.screenshot(path='/tmp/e2e/07_propuesta.png',full_page=True)
     # aprobar
     pg.click('.nitem button:has-text("Aprobar")'); time.sleep(.5); ok('Aprobado' in pg.locator('.nitem .pill').inner_text(),'aprobada')

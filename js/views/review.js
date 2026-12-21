@@ -1,6 +1,6 @@
 import { el, icon, clear, toast, promptSheet } from '../util.js';
 import { me, F, dref } from '../fb.js';
-import { route, go, topbar, onLeave, accountMenu } from '../app.js';
+import { go, topbar, onLeave, accountMenu } from '../app.js';
 import { store, openReview, onChange, closeReview, getShot, notesOf, isIdea, isLocked } from '../store.js';
 import { ideaSheet } from '../ideas.js';
 import { noteCard } from '../notecard.js';
@@ -8,7 +8,7 @@ import { ESTADOS } from '../config.js';
 
 const TABS = [['maquetas', 'Maquetas'], ['cambios', 'Propuestas'], ['revisar', 'Revisar', 'admin'], ['prompt', 'Mensaje para Claude', 'admin'], ['ajustes', 'Ajustes', 'admin']];
 
-route('/r/:rid', async (app, rid) => {
+export default async (app, rid) => {
   const u = me(); if (!u) { go('#/entrar?next=' + encodeURIComponent(location.hash)); return; }
   await openReview(rid);
   let rv = store.review;
@@ -46,7 +46,7 @@ route('/r/:rid', async (app, rid) => {
   const off = onChange(() => { if (['maquetas', 'cambios', 'revisar'].includes(tab)) paint(); });
   onLeave(() => { off(); });
   await paint();
-});
+};
 const badge = (n) => n ? el('span', { class: 'badge', text: n }) : null;
 
 // Maquetas que aún no se han hecho: texto libre, una por renglón; lo edita la administración

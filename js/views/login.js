@@ -1,6 +1,6 @@
 import { el, toast, icon } from '../util.js';
 import { auth, F, db, dref, ts, track, useEmu } from '../fb.js';
-import { route, go } from '../app.js';
+import { go } from '../app.js';
 import { APP_NAME } from '../config.js';
 
 export function nextParam() { const m = location.hash.match(/[?&]next=([^&]+)/); return m ? decodeURIComponent(m[1]) : '#/'; }
@@ -9,7 +9,7 @@ export async function saveProfile(user, name) {
   await F.setDoc(dref('users', user.uid), { name, email: user.email || '', updatedAt: ts() });
 }
 
-route('/entrar', async (app) => {
+export default async (app) => {
   const next = nextParam();
   const msg = el('p', { class: 'error', role: 'alert' });
   const btn = el('button', { class: 'btn primary block', type: 'button', text: 'Entrar con Google', on: { click: async () => {
@@ -35,7 +35,7 @@ route('/entrar', async (app) => {
     useEmu ? testForm(next) : null,
     el('p', { class: 'muted small center', text: '¿Te invitaron con un enlace? Ábrelo desde tu mensaje; ahí entras con tu cuenta de Google.' }),
     el('p', { class: 'muted small center' }, el('a', { href: 'privacidad.html', text: 'Privacidad' }))));
-});
+};
 
 // Solo en pruebas locales con el emulador (nunca aparece en el sitio publicado)
 function testForm(next) {

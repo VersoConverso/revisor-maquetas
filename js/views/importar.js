@@ -1,11 +1,11 @@
 import { el, icon, clear, toast, sheet } from '../util.js';
 import { me, F, db, dref } from '../fb.js';
-import { route, go, topbar } from '../app.js';
+import { go, topbar } from '../app.js';
 import { store, openReview } from '../store.js';
 import { CODE_RE, readPdf, processCanvas, processImageFile, parseFileName, compareTo, commitRows, loadHashes } from '../importer.js';
 import { track } from '../fb.js';
 
-route('/r/:rid/importar', async (app, rid) => {
+export default async (app, rid) => {
   const u = me(); if (!u?.admin) { go('#/r/' + rid); return; }
   await openReview(rid);
   app.append(topbar({ title: 'Cargar maquetas', sub: store.review.name, back: '#/r/' + rid + '?t=ajustes' }));
@@ -101,4 +101,4 @@ route('/r/:rid/importar', async (app, rid) => {
       go('#/r/' + rid);
     } catch (e) { console.error(e); msg.textContent = 'Falló la subida: ' + (e.message || 'error') + '. Puedes volver a intentar; lo ya subido se conserva.'; go2.disabled = false; }
   });
-});
+};

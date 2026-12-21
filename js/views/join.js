@@ -1,12 +1,12 @@
 import { el } from '../util.js';
 import { auth, F, dref, ts, me, track, useEmu } from '../fb.js';
-import { route, go } from '../app.js';
+import { go } from '../app.js';
 import { APP_NAME } from '../config.js';
 import { saveProfile } from './login.js';
 
 // Entrar a una revisión con el enlace de invitación: con la cuenta de Google.
 // (Solo en las pruebas con emulador queda además la entrada con solo el nombre.)
-route('/unirse/:rid/:token', async (app, rid, token) => {
+export default async (app, rid, token) => {
   const u = me(); const google = u && !u.anon;
   const msg = el('p', { class: 'error', role: 'alert' });
   const joinAs = async (user, n) => {
@@ -57,4 +57,4 @@ route('/unirse/:rid/:token', async (app, rid, token) => {
       testBox),
     el('p', { class: 'muted small center', text: APP_NAME + ' usa estadísticas de uso anónimas para mejorar. Tus propuestas solo las ve el equipo de la revisión. Solo se guarda tu nombre y tu correo de Google.' }),
     el('p', { class: 'muted small center' }, el('a', { href: 'privacidad.html', text: 'Privacidad' }))));
-});
+};

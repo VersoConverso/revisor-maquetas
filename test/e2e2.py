@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.locator('.nitem').nth(1).wait_for(); ok(True,'propuesta propia guardada')
     pg.screenshot(path='/tmp/e2e/12_guest_pantalla.png',full_page=True)
     # editar la propia
-    pg.locator('.nitem >> nth=1').locator('button:has-text("Editar")').click(); pg.fill('.sheet textarea','¿Podemos agregar un botón de compartir en la barra?'); pg.click('.sheet button:has-text("Guardar")'); time.sleep(.8)
+    pg.locator('.nitem >> nth=1').locator('button:has-text("Editar")').click(); pg.fill('.composer textarea','¿Podemos agregar un botón de compartir en la barra?'); pg.click('.toolbar .btn.primary:has-text("Guardar")'); time.sleep(.8)
     ok('en la barra' in pg.locator('.nitem >> nth=1').inner_text(),'editó su propuesta')
     # rutas de admin
     pg.goto(revurl+'/importar'); time.sleep(2.5); ok('/importar' not in pg.evaluate('location.href'),'importar redirige a invitado')

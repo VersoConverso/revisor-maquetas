@@ -1,0 +1,82 @@
+// Barra de herramientas de abajo, deslizar entre maquetas (orillas, recuadro de ayuda y teclado)
+import { el, icon, clear, confirmSheet } from '../../util.js';
+import { go, onLeave } from '../../app.js';
+import { isLocked } from '../../store.js';
+import { COLORES } from '../../config.js';
+
+const HINTS = {
+  ver: 'Desliza para recorrer la maqueta. Elige otra herramienta para marcar.',
+  pin: 'Toca la maqueta donde quieras comentar',
+  pencil: 'Dibuja con el dedo sobre la maqueta para rodear lo que cambiarías',
+  hl: 'Pasa el dedo sobre la zona que quieres resaltar',
+  erase: 'Pasa el dedo sobre un trazo o pin para borrarlo'
+};
+
+export function setupToolbar(C) {
+  const { S, toolbar, prev, next, rid } = C;
+  C.hasDraft = () => S.draft.pin || S.draft.strokes.length;
+
+  C.paintToolbar = () => {
+    clear(toolbar);
+    toolbar.classList.toggle('compact', !!S.composing && !isLocked());
+    if (isLocked()) { toolbar.append(el('span', { class: 'muted small', text: 'Esta revisión está cerrada: solo lectura.' }), el('div', { class: 'trow' }, C.zoomEl)); return; }
+    const t = (mode, ic, label) => el('button', { class: 'tool' + (S.mode === mode ? ' on' : ''), 'aria-label': label, 'aria-pressed': S.mode === mode,
+      on: { click: () => { S.mode = mode; C.setMode(); C.paintToolbar(); } } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
+    const a = (ic, label, fn, dis, on) => el('button', { class: 'tool' + (on ? ' on' : ''), 'aria-label': label, disabled: dis, on: { click: fn } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
+    const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'msg', 'Comentar aquí'), t('pencil', 'pencil', 'Dibujar'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
+    const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', C.undo, !S.hist.length), a('redo', 'Rehacer', C.redo, !S.redo.length), el('span', { class: 'toolsep' }), C.zoomEl, el('span', { class: 'toolsep' }),
+      a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; C.draw(); C.paintToolbar(); }, false, S.showMarks));
+    const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; C.paintToolbar(); } } }))) : null;
+    let parts;
+    if (S.composing) {
+      // Proponer en un solo paso: la caja del comentario va aquí abajo, la maqueta (y su pin) siguen a la vista
+      parts = [C.composerPanel(), rowA, rowB, colors, el('div', { class: 'row' },
+        el('button', { class: 'btn ghost', text: S.draft.editId ? 'Cancelar edición' : 'Descartar', on: { click: () => C.reset() } }),
+        el('div', { class: 'grow' }, el('button', { class: 'btn primary block', text: 'Guardar', on: { click: (ev) => C.saveDraft(C.cText.value.trim(), ev.currentTarget) } })))];
+    } else {
+      // El recuadro de la ayuda también sirve para pasar de maqueta: se desliza a izquierda o derecha
+      const hint = S.mode === 'ver' && C.hasDraft() ? 'Cuando termines, toca «Guardar propuesta»' : HINTS[S.mode];
+      const hintEl = el('div', { class: 'hint', text: hint });
+      let hs = null;
+      hintEl.addEventListener('pointerdown', (e) => { hs = { x: e.clientX, y: e.clientY }; });
+      hintEl.addEventListener('pointercancel', () => { hs = null; });
+      hintEl.addEventListener('pointerup', (e) => {
+        if (!hs) return; const dx = e.clientX - hs.x, dy = e.clientY - hs.y; hs = null;
+        if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+        C.goTo(dx < 0 ? next : prev);
+      });
+      parts = [hintEl, rowA, rowB, colors,
+        el('button', { class: 'btn primary block', on: { click: () => C.compose() } }, icon(C.hasDraft() ? 'check' : 'plus', 18), C.hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta')];
+    }
+    toolbar.append(...parts.filter(Boolean));
+    C.paintEdges(); C.fitStage();
+  };
+  // No se reconstruye la barra mientras se escribe en la caja del comentario (se perdería el cursor)
+  C.repaint = () => { if (S.composing && toolbar.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return; C.paintToolbar(); };
+
+  // Deslizar desde las orillas de la pantalla (solo con «Mover») pasa a la maqueta anterior o siguiente
+  const edges = ['l', 'r'].map((side) => {
+    const d = el('div', { class: 'edge ' + side, 'aria-hidden': 'true' }); let start = null;
+    d.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; try { d.setPointerCapture(e.pointerId); } catch {} });
+    d.addEventListener('pointercancel', () => { start = null; });
+    d.addEventListener('pointerup', (e) => {
+      if (!start) return; const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
+      if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      C.goTo(dx < 0 ? next : prev);
+    });
+    document.body.append(d); return d;
+  });
+  onLeave(() => edges.forEach((d) => d.remove()));
+  C.paintEdges = () => {
+    const top = document.querySelector('.topbar')?.offsetHeight || 56;
+    edges[0].classList.toggle('has', !!prev); edges[1].classList.toggle('has', !!next);
+    for (const d of edges) { d.style.top = top + 'px'; d.style.bottom = (toolbar.offsetHeight || 0) + 'px'; d.style.pointerEvents = S.mode === 'ver' ? 'auto' : 'none'; }
+  };
+  C.goTo = async (target) => {
+    if (!target) return;
+    if (C.hasDraft() && !(await confirmSheet({ title: '¿Pasar a otra maqueta?', text: 'Tienes marcas sin guardar; se perderán.', ok: 'Pasar' }))) return;
+    C.keepZoom(); go('#/r/' + rid + '/s/' + target.id);
+  };
+  const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet')) return; if (e.key === 'ArrowLeft') C.goTo(prev); else if (e.key === 'ArrowRight') C.goTo(next); };
+  document.addEventListener('keydown', onKey); onLeave(() => document.removeEventListener('keydown', onKey));
+}

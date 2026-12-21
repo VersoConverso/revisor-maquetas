@@ -3,7 +3,7 @@ import { F, db, dref, col, getAllDocs } from './fb.js';
 import { store, getShot, pinNumber, score } from './store.js';
 import { TIPOS, TIPOS_NUEVO, NUEVO } from './config.js';
 import { loadImage, canvasToBlob } from './util.js';
-import { paintStrokes } from './views/screen.js';
+import { paintStrokes } from './views/screen/strokes.js';
 
 export function place(p) {
   const v = p.y < 0.33 ? 'arriba' : p.y < 0.66 ? 'al centro' : 'abajo';

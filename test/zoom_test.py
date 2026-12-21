@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg.goto(revurl); time.sleep(1); pg.goto(revurl+'/s/E1'); pg.wait_for_selector('.stage-in img'); time.sleep(1); ok(lbl()=='Toda','al abrirla de nuevo empieza completa')
     # marcar sigue cayendo en el lugar correcto con la maqueta chica
     pg.click('button[aria-label="Comentar aquí"]'); box=pg.locator('.stage-in').bounding_box()
-    pg.mouse.click(box['x']+box['width']*.5,box['y']+box['height']*.5); pg.wait_for_selector('.sheet'); pg.keyboard.press('Escape'); time.sleep(.3)
+    pg.mouse.click(box['x']+box['width']*.5,box['y']+box['height']*.5); pg.wait_for_selector('.composer'); time.sleep(.3)
     pb=pg.locator('.pin.draft').bounding_box(); cx=pb['x']+pb['width']/2
     ok(abs(cx-(box['x']+box['width']*.5))<20,'el pin queda donde se tocó')
     pg.screenshot(path='/tmp/e2e/21_toda.png')
