@@ -11,7 +11,7 @@ export default async (app) => {
   closeReview();
   if (!u) { go('#/entrar'); return; }
   const page = el('div', { class: 'page' });
-  const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), el('div', { class: 'row' }, avisosBtn(), accountMenu()));
+  const head = el('header', { class: 'bigbar' }, el('h1', { text: APP_NAME }), el('div', { class: 'tb-actions' }, avisosBtn(), accountMenu()));
   app.append(head, page);
   const ib = installBlock(); if (ib) page.prepend(ib);
   if (u.pendingAdmin) page.append(el('div', { class: 'note warn' },
