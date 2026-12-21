@@ -1,6 +1,6 @@
 // Service worker: guarda la cubierta de la app para abrirla sin conexión.
 // Nunca guarda datos de Firebase ni de Google: esas peticiones pasan de largo.
-const VERSION = 'revisor-v1';
+const VERSION = 'revisor-v2';
 const SHELL = ['./', 'index.html', 'privacidad.html', 'manifest.webmanifest', 'icon.svg',
   'css/app.css', 'js/main.js', 'js/app.js', 'js/config.js', 'js/fb.js', 'js/util.js', 'js/store.js', 'js/notecard.js',
   'js/importer.js', 'js/prompt.js', 'js/install.js',
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // Firebase, Google y demás: sin caché
   e.respondWith(
-    fetch(e.request).then((r) => {
+    fetch(e.request.mode === 'navigate' ? e.request : new Request(e.request, { cache: 'no-cache' })).then((r) => { // sin la caché del navegador: así se ve la versión nueva en cuanto se publica
       if (r.ok && e.request.mode !== 'navigate') { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
       return r;
     }).catch(() => caches.match(e.request).then((m) => m || caches.match('index.html')))
