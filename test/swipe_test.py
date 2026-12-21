@@ -32,6 +32,6 @@ with sync_playwright() as p:
     swipe(hx+80,hx-80,hy); ok(here()=='E1','deslizar el recuadro de ayuda a la izquierda: siguiente (E1)')
     hb=pg.locator('.toolbar .hint').bounding_box(); hy=hb['y']+hb['height']/2
     swipe(hx-80,hx+80,hy); ok(here()=='L2','deslizarlo a la derecha: anterior (L2)')
-    pg.click('.toolbar .hint button[aria-label="Maqueta anterior"]'); time.sleep(1); ok(here()=='L1','la flecha del recuadro también pasa de maqueta')
+    ok(pg.locator('.toolbar .hint button').count()==0,'el recuadro de la ayuda no muestra flechas')
     print('ERRS',errs); b.close()
 srv.terminate(); print('RESUMEN',sum(OK),'de',len(OK))

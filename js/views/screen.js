@@ -114,9 +114,8 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', undo, !S.hist.length), a('redo', 'Rehacer', redo, !S.redo.length), el('span', { class: 'toolsep' }), zoomEl, el('span', { class: 'toolsep' }),
       a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; draw(); paintToolbar(); }, false, S.showMarks));
     const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; paintToolbar(); } } }))) : null;
-    // El recuadro de la ayuda también sirve para pasar de maqueta: se desliza a izquierda o derecha (o se tocan sus flechas)
-    const nav = (t, ic, lbl) => t ? el('button', { class: 'hn', 'aria-label': lbl, on: { click: () => goTo(t) } }, icon(ic, 18)) : el('span', { class: 'hn' });
-    const hintEl = el('div', { class: 'hint' }, nav(prev, 'chevL', 'Maqueta anterior'), el('span', { class: 'ht', text: hint }), nav(next, 'chevR', 'Maqueta siguiente'));
+    // El recuadro de la ayuda también sirve para pasar de maqueta: se desliza a izquierda o derecha
+    const hintEl = el('div', { class: 'hint', text: hint });
     let hs = null;
     hintEl.addEventListener('pointerdown', (e) => { hs = { x: e.clientX, y: e.clientY }; });
     hintEl.addEventListener('pointercancel', () => { hs = null; });
