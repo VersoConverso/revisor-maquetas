@@ -17,6 +17,7 @@ import { setupCompose } from './screen/compose.js';
 export default async (app, rid, sid) => {
   const u = me(); if (!u) { go('#/entrar?next=' + encodeURIComponent(location.hash)); return; }
   await openReview(rid);
+  if (!app.isConnected) return; // ya se pasó a otra pantalla
   const s = screenById(sid);
   if (!s) { app.append(topbar({ title: 'No existe esa maqueta', back: '#/r/' + rid }), el('div', { class: 'page center' }, el('p', { text: 'Puede que la hayan quitado.' }))); return; }
   const idx = store.screens.findIndex((x) => x.id === sid);
@@ -53,6 +54,7 @@ export default async (app, rid, sid) => {
   app.append(el('div', { class: 'page wide', style: 'padding-bottom:16px' }, layout), toolbar);
 
   const shot = C.shot = await getShot(sid);
+  if (!app.isConnected) return;
   if (shot) { img.src = shot; await img.decode().catch(() => {}); } else { stage.append(el('p', { class: 'muted', style: 'padding:32px', text: 'Esta maqueta aún no tiene imagen.' })); }
 
   // Número del pin del borrador: el de la propuesta que se edita, o el siguiente libre

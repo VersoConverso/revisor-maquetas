@@ -102,7 +102,7 @@ textarea.field{resize:vertical;min-height:88px}
 .stage-in{position:relative;display:inline-block;line-height:0;vertical-align:top}
 .stage-in img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
 .stage-in canvas{position:absolute;inset:0;width:100%;height:100%}
-.pin{position:absolute;width:30px;height:40px;margin:-39px 0 0 -15px;padding:0;border:0;background:none;cursor:pointer;touch-action:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));transform-origin:50% 100%;-webkit-tap-highlight-color:transparent}
+.pin{position:absolute;width:30px;height:40px;margin:-39px 0 0 -15px;padding:0;border:0;background:none;cursor:pointer;touch-action:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));transform-origin:50% 100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
 .pin svg{display:block;width:30px;height:40px;overflow:visible;pointer-events:none}
 .pin path{fill:var(--accent);stroke:#fff;stroke-width:2}
 .pin text{fill:#fff;font:600 13px system-ui,sans-serif}
@@ -166,3 +166,4 @@ body.has-tb #toast.act{bottom:calc(250px + env(safe-area-inset-bottom))}
 .composer .field{min-height:0}
 .toolbar.compact .tool{height:44px}.toolbar.compact .tool .lbl{display:none}
 .composer-head strong{white-space:nowrap}
+.route{display:contents}

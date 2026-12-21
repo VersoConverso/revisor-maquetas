@@ -16,7 +16,7 @@ export async function render() {
   if (!state.ready) return;
   const path = (location.hash.slice(1) || '/').split('?')[0];
   const r = routes.find((x) => x.re.test(path));
-  const app = clear(root()); window.scrollTo(0, 0);
+  const app = clear(root()).appendChild(el('div', { class: 'route' })); window.scrollTo(0, 0);
   document.title = APP_NAME;
   if (!r) { app.append(notFound()); return; }
   const args = path.match(r.re).slice(1).map(decodeURIComponent);

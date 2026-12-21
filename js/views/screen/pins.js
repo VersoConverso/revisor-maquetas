@@ -16,6 +16,7 @@ export function setupPins(C) {
   // Mantener ~0,2 s sobre el pin y arrastrar. Un toque corto sigue siendo un toque (seleccionar).
   function bind(node, { enabled, start, move, end }) {
     let st = null;
+    node.addEventListener('contextmenu', (e) => e.preventDefault()); // la pulsación larga no abre el menú del sistema
     const clean = () => { if (st) clearTimeout(st.timer); st = null; };
     node.addEventListener('pointerdown', (e) => {
       if (!enabled()) return;
