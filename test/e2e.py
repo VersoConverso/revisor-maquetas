@@ -28,10 +28,11 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/e2e/05_maquetas.png')
     # abrir pantalla, pin + trazo + propuesta
     pg.click('.tile:has-text("L1")'); pg.wait_for_selector('.stage-in img'); time.sleep(.6)
-    pg.click('button[aria-label="Señalar"]')
+    pg.click('button[aria-label="Comentar aquí"]')
     box=pg.locator('.stage-in').bounding_box()
     pg.mouse.click(box['x']+box['width']*0.3, box['y']+box['height']*0.2)
-    pg.click('button[aria-label="Lápiz"]')
+    pg.wait_for_selector('.sheet:has-text("Tu propuesta")'); pg.keyboard.press('Escape'); time.sleep(.3)
+    pg.click('button[aria-label="Dibujar"]')
     x0=box['x']+box['width']*0.2; y0=box['y']+box['height']*0.4
     pg.mouse.move(x0,y0); pg.mouse.down()
     for i in range(1,12): pg.mouse.move(x0+i*12,y0+(i%3)*6)

@@ -76,7 +76,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
       pins.append(el('button', { class: 'pin' + (S.sel && S.sel !== n.id ? ' dim' : ''), style: `left:${n.pin.x * 100}%;top:${n.pin.y * 100}%`, 'aria-label': 'Propuesta ' + pinNumber(n),
         on: { click: () => select(n.id) } }, el('span', { text: pinNumber(n) })));
     }
-    if (S.draft.pin) pins.append(el('span', { class: 'pin draft', style: `left:${S.draft.pin.x * 100}%;top:${S.draft.pin.y * 100}%` }, el('span', { text: '+' })));
+    if (S.draft.pin) pins.append(el('span', { class: 'pin draft', style: `left:${S.draft.pin.x * 100}%;top:${S.draft.pin.y * 100}%` }, el('span', { text: notesOf(sid).filter((n) => n.pin && n.id !== S.draft.editId).length + 1 })));
   }
   new ResizeObserver(draw).observe(stageIn);
 
@@ -88,13 +88,13 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     clear(notesBox);
     const ns = notesOf(sid);
     if (!ns.length) notesBox.append(el('div', { class: 'empty' }, icon('pin', 28), el('p', { text: 'Aún no hay propuestas en esta pantalla.' }),
-      isLocked() ? null : el('p', { class: 'muted', text: 'Elige «Señalar» o «Lápiz» abajo, marca la maqueta y toca «Escribir propuesta». También puedes solo escribir.' })));
+      isLocked() ? null : el('p', { class: 'muted', text: 'Toca «Comentar aquí» abajo y luego el lugar de la maqueta, o usa «Dibujar» para rodear una zona. También puedes solo escribir con «Escribir propuesta».' })));
     for (const n of ns) notesBox.append(noteCard(n, { selected: S.sel === n.id, onSelect: (x) => select(x.id), onEdit: (x) => edit(x) }));
   }
 
   // ---- herramientas ----
   const hasDraft = () => S.draft.pin || S.draft.strokes.length;
-  const HINTS = { ver: 'Desliza para recorrer la maqueta. Elige otra herramienta para marcar.', pin: 'Toca la maqueta donde quieres señalar', pencil: 'Dibuja con el dedo sobre la maqueta para marcar lo que cambiarías',
+  const HINTS = { ver: 'Desliza para recorrer la maqueta. Elige otra herramienta para marcar.', pin: 'Toca donde quieras comentar', pencil: 'Dibuja con el dedo sobre la maqueta para rodear lo que cambiarías',
     hl: 'Pasa el dedo sobre la zona que quieres resaltar', erase: 'Pasa el dedo sobre un trazo o pin para borrarlo' };
   function paintToolbar() {
     clear(toolbar);
@@ -103,7 +103,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
       on: { click: () => { S.mode = mode; setMode(); paintToolbar(); } } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
     const a = (ic, label, fn, dis, on) => el('button', { class: 'tool' + (on ? ' on' : ''), 'aria-label': label, disabled: dis, on: { click: fn } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
     const hint = S.mode === 'ver' && hasDraft() ? 'Cuando termines, toca «Guardar propuesta»' : HINTS[S.mode];
-    const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'pin', 'Señalar'), t('pencil', 'pencil', 'Lápiz'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
+    const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'msg', 'Comentar aquí'), t('pencil', 'pencil', 'Dibujar'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
     const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', undo, !S.hist.length), a('redo', 'Rehacer', redo, !S.redo.length), el('span', { class: 'toolsep' }),
       a('zoom', 'Ampliar', () => { S.zoom = !S.zoom; stage.classList.toggle('zoom', S.zoom); paintToolbar(); setTimeout(draw, 30); }, false, S.zoom),
       a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; draw(); paintToolbar(); }, false, S.showMarks));
@@ -144,7 +144,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     if (S.mode === 'ver' || isLocked()) return;
     e.preventDefault(); canvas.setPointerCapture(e.pointerId);
     const [x, y] = pt(e);
-    if (S.mode === 'pin') { snap(); S.draft.pin = { x: r4(x), y: r4(y) }; draw(); paintToolbar(); return; }
+    if (S.mode === 'pin') { snap(); S.draft.pin = { x: r4(x), y: r4(y) }; draw(); paintToolbar(); if (!S.draft.editId) compose(); return; }
     if (S.mode === 'erase') { S.erasing = true; S.eraseSnap = snapOf(); erase(x, y); return; }
     S.cur = { t: S.mode === 'hl' ? 'h' : 'p', c: S.color, w: 0.005, p: [r4(x), r4(y)] };
   });
@@ -173,7 +173,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
   function compose() {
     sheet((b, close) => {
       const tipo = el('div', { class: 'chips' });
-      const text = el('textarea', { class: 'field', rows: 5, maxLength: 2000, placeholder: 'Cuéntanos el cambio con tus palabras. Por ejemplo: «El botón verde debería ser más grande».', value: S.draft.text });
+      const text = el('textarea', { class: 'field', rows: 5, maxLength: 2000, placeholder: S.draft.pin ? 'Escribe qué cambiarías en este punto. Por ejemplo: «Este botón debería ser más grande».' : 'Cuéntanos el cambio con tus palabras. Por ejemplo: «El botón verde debería ser más grande».', value: S.draft.text });
       const drawTipo = () => { clear(tipo).append(...Object.entries(TIPOS).map(([k, l]) => el('button', { type: 'button', class: 'chip' + (S.draft.tipo === k ? ' on' : ''), text: l, on: { click: () => { S.draft.tipo = k; drawTipo(); } } }))); };
       drawTipo();
       const info = [S.draft.pin ? '1 pin' : null, S.draft.strokes.length ? S.draft.strokes.length + (S.draft.strokes.length === 1 ? ' trazo' : ' trazos') : null].filter(Boolean).join(' y ');
@@ -185,6 +185,7 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
           el('button', { class: 'btn primary', text: 'Guardar', on: { click: async (ev) => {
             const t = text.value.trim();
             if (!t && !hasDraft()) { toast('Escribe algo o marca la maqueta.'); return; }
+            if (!t && S.draft.pin) { toast('Cuéntanos qué cambiarías en este punto.'); return; }
             ev.target.disabled = true;
             try {
               const data = { tipo: S.draft.tipo, text: t, pin: S.draft.pin, strokes: JSON.stringify(S.draft.strokes) };
@@ -248,8 +249,8 @@ route('/r/:rid/s/:sid', async (app, rid, sid) => {
     sheet((b, close) => {
       const step = (n, t, p) => el('div', { class: 'guide-step' }, el('span', { class: 'n', text: n }), el('div', {}, el('div', { class: 't', text: t }), el('p', { class: 'muted', text: p })));
       b.append(el('h2', { text: 'Así propones un cambio' }),
-        step('1', 'Señala o dibuja', 'Toca «Señalar» y luego el lugar de la maqueta, o usa el lápiz para rodear lo que cambiarías.'),
-        step('2', 'Cuéntanos el cambio', 'Toca «Escribir propuesta» y explica con tus palabras qué quieres.'),
+        step('1', 'Comenta o dibuja', 'Toca «Comentar aquí» y luego el lugar de la maqueta, o usa «Dibujar» para rodear lo que cambiarías.'),
+        step('2', 'Cuéntanos el cambio', 'Al tocar la maqueta aparece un pin numerado y una caja para escribir qué cambiarías ahí.'),
         step('3', 'Guarda', 'Tu propuesta queda en la lista. Puedes editarla, borrarla o deshacer.'),
         el('p', { class: 'muted small', text: 'Para pasar a otra maqueta, con «Mover» elegido desliza el dedo desde la orilla de la pantalla hacia el centro. Puedes volver a ver esta guía con el botón «?» de arriba.' }),
         el('button', { class: 'btn primary block', text: 'Entendido', on: { click: close } }));

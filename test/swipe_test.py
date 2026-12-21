@@ -20,7 +20,7 @@ with sync_playwright() as p:
     swipe(370,150); ok(here()=='E1','en la última no pasa nada')
     swipe(20,60); ok(here()=='E1','un deslizamiento corto no cambia')
     # con una herramienta de dibujo no se activa
-    pg.click('button[aria-label="Lápiz"]'); swipe(20,220); ok(here()=='E1','con el lápiz, la orilla no cambia de maqueta')
+    pg.click('button[aria-label="Dibujar"]'); swipe(20,220); ok(here()=='E1','con el lápiz, la orilla no cambia de maqueta')
     pg.click('button[aria-label="Mover"]'); swipe(20,220)
     ok(pg.locator('.sheet:has-text("marcas sin guardar")').count()==1 and here()=='E1','con marcas sin guardar pregunta antes de pasar')
     pg.click('.sheet button:has-text("Pasar")'); time.sleep(1.2); ok(here()=='L2','con Mover sí pasa (anterior de E1 = L2)')
