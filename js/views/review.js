@@ -100,7 +100,8 @@ function maquetas(body, st) {
     }
   };
   search.querySelector('input').addEventListener('input', (e) => { st.text = e.target.value; draw(); });
-  body.append(el('p', { class: 'muted small', text: 'Toca una maqueta para verla y proponer cambios.' }), search, chips, grid, faltan()); draw();
+  const nuevo = isLocked() ? null : el('button', { class: 'btn ghost block', on: { click: () => ideaSheet() } }, icon('plus', 18), 'Proponer algo nuevo');
+  body.append(nuevo, search, chips, grid, faltan()); draw();
 }
 
 function cambios(body, st, u) {
@@ -119,5 +120,5 @@ function cambios(body, st, u) {
     list.append(...ns.map((n) => noteCard(n, { showScreen: true, openReplies: n.id === st.openR })));
   };
   const nuevo = isLocked() ? null : el('button', { class: 'btn ghost block', on: { click: () => ideaSheet() } }, icon('plus', 18), 'Proponer algo nuevo');
-  body.append(el('p', { class: 'muted small', text: 'Todas las propuestas de esta revisión. Toca el nombre de la maqueta para ir a ella. Para algo que todavía no tiene maqueta, usa «Proponer algo nuevo».' }), nuevo, chips, list); draw();
+  body.append(nuevo, chips, list); draw();
 }

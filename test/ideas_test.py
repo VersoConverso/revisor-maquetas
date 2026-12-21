@@ -36,7 +36,7 @@ with sync_playwright() as p:
     ok('Ajustes de avisos' in fal.inner_text(),'aprobar «Falta una maqueta» la agrega a «Maquetas que faltan»')
     pg.click('.tab:has-text("Mensaje para Claude")'); pg.wait_for_selector('textarea'); time.sleep(1)
     msg=pg.evaluate("[...document.querySelectorAll('textarea')].map(t=>t.value).join('\\n')")
-    ok('## Ideas nuevas' in msg and '«Compartir versículo como imagen»' in msg and '[Falta una maqueta] «Ajustes de avisos»' in msg and 'Maquetas relacionadas: «L2»' in msg,'las ideas aprobadas entran al mensaje en su sección')
+    ok('## Ideas nuevas' in msg and '«Compartir versículo como imagen»' in msg and '[Falta una maqueta] «Ajustes de avisos»' in msg and 'relacionadas: «L2»' in msg,'las ideas aprobadas entran al mensaje en su sección')
     pg.screenshot(path='/tmp/e2e/30_ideas.png')
     print('ERRS',errs); b.close()
 srv.terminate(); print('RESUMEN',sum(OK),'de',len(OK))
