@@ -100,7 +100,7 @@ export async function ajustes(body, rid) {
   const ms = await getAllDocs(col('reviews', rid, 'members')).catch(() => []);
   const per = (id) => store.notes.filter((n) => n.uid === id).length;
   members.append(...(ms.length ? ms.map((m) => el('div', { class: 'row-card' }, el('div', { class: 'grow' }, el('div', { class: 'strong', text: m.name }),
-    el('div', { class: 'muted small', text: (m.invite ? 'Con invitación' : m.anon ? 'Con enlace' : 'Con cuenta') + ' · ' + per(m.id) + ' propuestas · ' + fmtDate(m.joinedAt) })),
+    el('div', { class: 'muted small', text: (m.assigned ? 'Asignado' : m.invite ? 'Con invitación' : m.anon ? 'Con enlace' : 'Con cuenta') + ' · ' + per(m.id) + ' propuestas · ' + fmtDate(m.joinedAt) })),
     el('button', { class: 'iconbtn', 'aria-label': 'Quitar acceso', on: { click: async () => { if (await confirmSheet({ title: '¿Quitar el acceso a ' + m.name + '?', ok: 'Quitar', danger: true })) { await F.deleteDoc(dref('reviews', rid, 'members', m.id)); location.reload(); } } } }, icon('trash')))) : [el('p', { class: 'muted', text: 'Nadie ha entrado con el enlace todavía.' })]));
 }
 

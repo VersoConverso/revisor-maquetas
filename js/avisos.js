@@ -68,7 +68,9 @@ onAuth((user) => {
   }, (e) => console.warn('avisos', e?.code || e));
   // La administración se anota para que le lleguen los avisos de propuestas nuevas
   const u = me();
-  if (u?.admin) F.setDoc(dref('admins', u.uid), { name: cut(u.name, 60), at: ts() }).catch(() => {});
+  if (u?.admin) F.setDoc(dref('admins', u.uid), { name: cut(u.name, 60), email: (u.email || '').toLowerCase(), at: ts() }).catch(() => {});
+  // Si ya no es administrador, deja de recibir los avisos de la administración
+  else if (u && !u.anon) F.deleteDoc(dref('admins', u.uid)).catch(() => {});
 });
 
 const linkOf = (a) => {

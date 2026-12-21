@@ -1,0 +1,55 @@
+# Usuarios: dueño fijo, roles Revisor/Administrador, asignar proyectos y revisiones. Correr después de e2e.py.
+import sys; sys.path.insert(0,'.')
+from lib import *
+revurl=open('/tmp/e2e/revurl.txt').read().strip()
+srv=start_server(); time.sleep(1)
+OK=[]
+def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
+for m,n in [('rev@gmail.com','Rosa Revisora'),('nuevo2@gmail.com','Nico')]: make_user(m,'secreto123',n,verified=True)
+def login(pg, mail):
+    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]',mail); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); time.sleep(2.5)
+def home(pg): pg.goto(BASE+'?emu=1#/'); pg.reload(); time.sleep(2)
+with sync_playwright() as p:
+    b=browser(p)
+    ca,ad,errs=page_for(b); ca.set_default_timeout(15000)
+    cr,rv,errs2=page_for(b); cr.set_default_timeout(15000)
+    login(rv,'rev@gmail.com'); rv.wait_for_selector('text=Mis revisiones')
+    ok(rv.locator('a:has-text("Usuarios")').count()==0,'el revisor no ve «Usuarios»')
+    rv.goto(BASE+'?emu=1#/usuarios'); time.sleep(1.5); ok('usuarios' not in rv.evaluate('location.hash'),'el revisor no entra a «Usuarios» por la dirección')
+    login(ad,'isperval@gmail.com'); ad.wait_for_selector('text=Proyectos')
+    ad.click("a:has-text(\"Usuarios\")"); ad.wait_for_selector(".user-row")
+    ok(ad.locator('.user-row:has-text("isperval@gmail.com") .chip:has-text("Dueño")').count()==1,'el dueño sale como «Dueño», sin cambio de rol')
+    row=ad.locator('.user-row:has-text("rev@gmail.com")'); ok(row.locator('.seg button.on:has-text("Revisor")').count()==1,'Rosa es Revisor')
+    # asignar proyecto completo
+    row.locator('button:has-text("Asignar")').click(); ad.wait_for_selector('.sheet .assign')
+    ad.locator('.sheet .assign-proj').first.locator('label.check.strong input').check(); time.sleep(.3)
+    ok(ad.locator('.sheet .check.sub input:disabled').count()>=1,'con el proyecto completo, sus revisiones quedan marcadas')
+    ad.click('.sheet button:has-text("Guardar")'); time.sleep(2)
+    ok(ad.locator('.user-row:has-text("rev@gmail.com") button:has-text("Asignar (1)")').count()==1,'muestra 1 proyecto asignado')
+    home(rv); rv.wait_for_selector('text=Mis revisiones'); ok(rv.locator('.row-card:has-text("Diseño 2.0")').count()==1,'Rosa ve la revisión asignada')
+    rv.click('.row-card:has-text("Diseño 2.0")'); rv.wait_for_selector('.tile'); ok(True,'Rosa abre la revisión sin enlace')
+    # revisión nueva en el proyecto → también le llega
+    home(ad); ad.wait_for_selector('text=Proyectos'); ad.click('button:has-text("Revisión")'); ad.fill('.sheet input','Diseño 3.0'); ad.click('.sheet button:has-text("Crear")'); time.sleep(3)
+    home(rv); rv.wait_for_selector('text=Mis revisiones'); ok(rv.locator('.row-card:has-text("Diseño 3.0")').count()==1,'la revisión nueva del proyecto también le aparece')
+    # quitar asignación de una revisión
+    ad.goto(BASE+'?emu=1#/usuarios'); ad.wait_for_selector('.user-row:has-text("rev@gmail.com")')
+    ad.locator('.user-row:has-text("rev@gmail.com") button:has-text("Asignar")').click(); ad.wait_for_selector('.sheet .assign')
+    ad.locator('.sheet .assign-proj').first.locator('label.check.strong input').uncheck(); time.sleep(.3)
+    ad.locator('.sheet .check.sub:has-text("Diseño 3.0") input').uncheck(); ad.click('.sheet button:has-text("Guardar")'); time.sleep(2.5)
+    home(rv); rv.wait_for_selector('text=Mis revisiones'); ok(rv.locator('.row-card:has-text("Diseño 3.0")').count()==0 and rv.locator('.row-card:has-text("Diseño 2.0")').count()==1,'quitar una revisión: deja de verla y conserva la otra')
+    # hacer administradora
+    ad.goto(BASE+'?emu=1#/usuarios'); ad.wait_for_selector('.user-row:has-text("rev@gmail.com")')
+    ad.locator('.user-row:has-text("rev@gmail.com") .seg button:has-text("Admin")').click(); time.sleep(2)
+    ok(ad.locator('.user-row:has-text("rev@gmail.com") .seg button.on:has-text("Admin")').count()==1,'Rosa ahora es Admin')
+    home(rv); rv.wait_for_selector('text=Proyectos'); ok(rv.locator('a:has-text("Usuarios")').count()==1,'Rosa ve los proyectos y «Usuarios»')
+    ad.locator('.user-row:has-text("rev@gmail.com") .seg button:has-text("Revisor")').click(); time.sleep(2)
+    home(rv); rv.wait_for_selector('text=Mis revisiones'); ok(True,'de vuelta a Revisor, ya no ve los proyectos')
+    # administrador por correo que aún no ha entrado
+    ad.goto(BASE+'?emu=1#/usuarios'); ad.wait_for_selector('text=Agregar administrador')
+    ad.fill('input[aria-label="Correo de Google"]','Nuevo2@Gmail.com'); ad.click('button:has-text("Hacer administrador")'); time.sleep(2)
+    ok(ad.locator('.row-card:has-text("nuevo2@gmail.com"):has-text("aún no ha entrado")').count()==1,'correo agregado como administrador antes de entrar')
+    cn,nu,_=page_for(b); cn.set_default_timeout(15000); login(nu,'nuevo2@gmail.com'); nu.wait_for_selector('text=Proyectos'); ok(True,'al entrar ya es administrador')
+    bad=[e for e in errs+errs2 if 'PAGEERROR' in e]; ok(not bad,'sin errores de página: '+str(bad[:2]))
+    b.close()
+srv.terminate()
+print(f'\nRESUMEN usuarios: {sum(OK)}/{len(OK)}'); sys.exit(0 if all(OK) else 1)

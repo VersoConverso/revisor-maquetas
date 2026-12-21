@@ -7,7 +7,7 @@ OK=[]
 def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
 with sync_playwright() as p:
     b=browser(p); ctx,pg,errs=page_for(b); ctx.set_default_timeout(15000)
-    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','aclarasiones@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
+    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','isperval@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
     here=lambda: pg.evaluate("location.hash.split('?')[0].split('/s/')[1]")
     pg.goto(revurl+'/s/L2'); pg.wait_for_selector('.stage-in img'); time.sleep(.8); ok(here()=='L2','empieza en L2')
     def swipe(x0,x1,y=400):

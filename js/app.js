@@ -14,6 +14,8 @@ import { installBlock } from './install.js';
 export async function render() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   if (!state.ready) return;
+  // Recién entró o salió y aún se está viendo su rol: al terminar se vuelve a pintar
+  if ((auth.currentUser?.uid || null) !== (state.user?.uid || null)) return;
   const path = (location.hash.slice(1) || '/').split('?')[0];
   const r = routes.find((x) => x.re.test(path));
   const app = clear(root()).appendChild(el('div', { class: 'route' })); window.scrollTo(0, 0);
@@ -45,4 +47,12 @@ export function accountMenu() {
 }
 
 window.addEventListener('hashchange', render);
-onAuth(() => render());
+onAuth((u) => {
+  render();
+  // Su ficha (nombre y correo) para que la administración la vea en «Usuarios»; una vez por sesión
+  if (u && !u.isAnonymous && u.email) {
+    const k = 'rm-prof-' + u.uid;
+    if (!sessionStorage.getItem(k)) import('./fb.js').then(({ dref, ts }) => F.setDoc(dref('users', u.uid), { name: (u.displayName || u.email.split('@')[0]).slice(0, 60), email: u.email, updatedAt: ts() }))
+      .then(() => sessionStorage.setItem(k, '1')).catch(() => {});
+  }
+});

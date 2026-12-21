@@ -32,7 +32,9 @@ async function adminHome(page) {
     getAllDocs(F.query(col('reviews'), F.orderBy('createdAt', 'desc')))
   ]);
   page.append(el('div', { class: 'row between' }, el('h2', { text: 'Proyectos' }),
-    el('button', { class: 'btn primary', on: { click: () => newProject() } }, icon('plus', 18), 'Proyecto')));
+    el('div', { class: 'row' },
+      el('a', { class: 'btn ghost', href: '#/usuarios' }, icon('users', 18), 'Usuarios'),
+      el('button', { class: 'btn primary', on: { click: () => newProject() } }, icon('plus', 18), 'Proyecto'))));
   if (!projects.length) {
     page.append(el('div', { class: 'empty' }, icon('grid', 28), el('p', { text: 'Crea tu primer proyecto.' }),
       el('p', { class: 'muted', text: 'Un proyecto es una app (por ejemplo, «Conexiones de la Biblia»). Dentro van las revisiones por versión.' })));
@@ -81,6 +83,12 @@ function newReview(p) {
         b.set(ref, { projectId: p.id, projectName: p.name, name: name.value.trim(), createdAt: ts(), createdBy: me().uid, shareEnabled: true, locked: false });
         b.set(dref('reviews', ref.id, 'secret', 'share'), { token: randomToken() });
         await b.commit();
+        // Quienes tienen asignado todo el proyecto entran también a esta revisión
+        if ((p.assigned || []).length) {
+          const { grantReview } = await import('./users.js');
+          const r = { id: ref.id, name: name.value.trim(), projectName: p.name };
+          for (const uid of p.assigned) { const ud = await F.getDoc(dref('users', uid)).catch(() => null); await grantReview(uid, ud?.data()?.name, r).catch((e) => console.warn(e)); }
+        }
         close(); go('#/r/' + ref.id); } } })));
   });
 }

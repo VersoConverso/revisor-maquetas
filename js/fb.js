@@ -1,5 +1,5 @@
 import * as F from './vendor/firebase.js';
-import { firebaseConfig, ADMIN_EMAILS } from './config.js';
+import { firebaseConfig, OWNER_EMAIL } from './config.js';
 
 export const app = F.initializeApp(firebaseConfig);
 export const auth = F.getAuth(app);
@@ -35,15 +35,22 @@ export function pageView(kind) {
 }
 
 // Estado de la sesión
-export const state = { user: null, ready: false, listeners: new Set() };
-export const isAdminUser = (u) => !!u && !u.isAnonymous && u.emailVerified && ADMIN_EMAILS.includes((u.email || '').toLowerCase());
-export const wantsAdmin = (u) => !!u && !u.isAnonymous && ADMIN_EMAILS.includes((u.email || '').toLowerCase());
+export const state = { user: null, ready: false, admin: false, listeners: new Set() };
+const mailOf = (u) => (u?.email || '').toLowerCase();
+export const isOwnerUser = (u) => !!u && !u.isAnonymous && u.emailVerified && mailOf(u) === OWNER_EMAIL;
+export const wantsAdmin = (u) => !!u && !u.isAnonymous && !u.emailVerified && mailOf(u) === OWNER_EMAIL;
+// ¿Es administrador? El dueño siempre; los demás, si existe roles/{su correo}.
+async function checkAdmin(u) {
+  if (!u || u.isAnonymous || !u.emailVerified || !u.email) return false;
+  if (isOwnerUser(u)) return true;
+  try { return (await F.getDoc(F.doc(db, 'roles', mailOf(u)))).exists(); } catch { return false; }
+}
 export function me() {
   const u = state.user; if (!u) return null;
   return { uid: u.uid, email: u.email, anon: u.isAnonymous, name: u.displayName || (u.email ? u.email.split('@')[0] : 'Invitada o invitado'),
-    admin: isAdminUser(u), pendingAdmin: wantsAdmin(u) && !u.emailVerified, verified: u.emailVerified };
+    admin: state.admin, owner: isOwnerUser(u), pendingAdmin: wantsAdmin(u), verified: u.emailVerified };
 }
-F.onAuthStateChanged(auth, (u) => { state.user = u; state.ready = true; state.listeners.forEach((fn) => fn(u)); });
+F.onAuthStateChanged(auth, async (u) => { state.admin = await checkAdmin(u); state.user = u; state.ready = true; state.listeners.forEach((fn) => fn(u)); });
 export function onAuth(fn) { state.listeners.add(fn); if (state.ready) fn(state.user); return () => state.listeners.delete(fn); }
 export function waitAuth() { return new Promise((r) => { if (state.ready) r(state.user); else { const off = onAuth((u) => { off(); r(u); }); } }); }
 

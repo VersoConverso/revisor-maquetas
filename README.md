@@ -29,7 +29,7 @@ Página: `https://versoconverso.github.io/revisor-maquetas/` (GitHub Pages) · D
 
 Recomendado: en **Google Cloud → APIs y servicios → Credenciales**, limitar la clave de API del navegador a los sitios `https://versoconverso.github.io/*`, `https://revisor-maquetas.firebaseapp.com/*` y `http://localhost/*`.
 
-Para agregar o quitar administradores: editar la lista en `firestore.rules` (seguridad) y en `js/config.js` (solo muestra u oculta botones) y volver a publicar las reglas.
+Administradores: el dueño fijo es isperval@gmail.com (en `firestore.rules` y `js/config.js`). Los demás se agregan y quitan desde la pantalla **Usuarios** (inicio → «Usuarios»), que guarda `roles/{correo}`; cualquier administrador puede cambiar roles, pero nadie le quita el rol al dueño. Ahí también se asignan proyectos (todas sus revisiones, también las nuevas) y revisiones sueltas a cada revisor, que así entra sin enlace.
 
 ## Formato del PDF
 
@@ -81,7 +81,8 @@ reviews/{rid}                     administración y quien entró con el enlace
   notes/{id}  replies/{id}        propuestas, votos y respuestas (sid «_nuevo» = idea sin maqueta, con title y rel)
 users/{uid}  joined/{rid}         perfil y revisiones a las que entró
   avisos/{id}                     avisos de la campana (los escribe quien hizo algo; solo la dueña o el dueño los lee)
-admins/{uid}                      id y nombre de cada administrador (cada uno se anota solo; sirve para avisarles)
+admins/{uid}                      id, nombre y correo de cada administrador (cada uno se anota solo; sirve para avisarles)
+roles/{correo}                    administradores además del dueño (sin documento = revisor)
 ```
 
 - Las reglas están en `firestore.rules`. Sin enlace no se ve nada. Quien propone solo edita lo suyo mientras no esté aprobado; los votos son de cada quien; el estado y la nota de administración son solo de administración.
@@ -100,7 +101,7 @@ admins/{uid}                      id y nombre de cada administrador (cada uno se
 cd tools && npm install            # solo para pruebas y para reconstruir js/vendor
 npx firebase emulators:start --only auth,firestore --project revisor-maquetas   # en la raíz, necesita Java 11+
 NODE_PATH=tools/node_modules node test/rules.test.cjs   # 100 pruebas de reglas
-cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py && python3 e2e.py && python3 pin_test.py && python3 e2e.py && python3 ideas_test.py && python3 e2e.py && python3 rename_test.py && python3 e2e.py && python3 avisos_test.py && python3 e2e.py && python3 invite_test.py   # (undo_test usa la revisión que deja e2e)
+cd test && python3 mkimgs.py && python3 e2e.py && python3 e2e2.py && python3 pdf_test.py && python3 e2e.py && python3 undo_test.py && python3 e2e.py && python3 swipe_test.py && python3 zoom_test.py && python3 e2e.py && python3 pin_test.py && python3 e2e.py && python3 ideas_test.py && python3 e2e.py && python3 rename_test.py && python3 e2e.py && python3 avisos_test.py && python3 e2e.py && python3 invite_test.py && python3 e2e.py && python3 users_test.py   # (undo_test usa la revisión que deja e2e)
 ```
 
 (`pip install playwright`, Chrome instalado; las pruebas usan `?emu=1` en localhost para hablar con el emulador.)

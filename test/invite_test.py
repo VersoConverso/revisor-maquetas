@@ -23,7 +23,7 @@ def try_join(pg, url):
 with sync_playwright() as p:
     b=browser(p)
     ca,ad,errs=page_for(b); ca.set_default_timeout(15000); ca.add_init_script(SHARE)
-    login(ad,'aclarasiones@gmail.com'); ad.goto(revurl+'?t=ajustes'); ad.wait_for_selector('text=Invitar a una cuenta')
+    login(ad,'isperval@gmail.com'); ad.goto(revurl+'?t=ajustes'); ad.wait_for_selector('text=Invitar a una cuenta')
     ok(ad.locator('text=Todavía no has invitado a nadie así.').count()==1,'sin invitaciones al empezar')
     ad.fill('input[aria-label="Correo de Google de la persona"]','no es correo'); ad.click('button:has-text("Crear invitación")'); time.sleep(.5)
     ok(ad.locator('text=Escribe un correo válido.').count()==1,'avisa si el correo no es válido')

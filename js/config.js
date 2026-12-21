@@ -9,8 +9,9 @@ export const firebaseConfig = {
   measurementId: 'G-MZYDTJM003'
 };
 
-// Solo para mostrar u ocultar botones. La seguridad real está en firestore.rules.
-export const ADMIN_EMAILS = ['isperval@gmail.com', 'aclarasiones@gmail.com'];
+// Dueño fijo (siempre administrador). Los demás administradores se manejan en «Usuarios» (roles/{correo}).
+// Solo sirve para mostrar u ocultar botones; la seguridad real está en firestore.rules.
+export const OWNER_EMAIL = 'isperval@gmail.com';
 
 export const APP_NAME = 'Revisor de maquetas';
 export const TIPOS = { cambiar: 'Cambiar', quitar: 'Quitar', agregar: 'Agregar', pregunta: 'Pregunta' };

@@ -7,7 +7,7 @@ OK=[]
 def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
 with sync_playwright() as p:
     b=browser(p); ctx,pg,errs=page_for(b); ctx.set_default_timeout(15000)
-    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','aclarasiones@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
+    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','isperval@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
     pg.evaluate("sessionStorage.setItem('rm-t-guia','1'); localStorage.removeItem('rm-guia')")
     pg.goto(revurl+'/s/L1'); pg.wait_for_selector('.stage-in img')
     pg.wait_for_selector('.sheet:has-text("Así propones un cambio")'); ok(True,'la guía sale la primera vez')

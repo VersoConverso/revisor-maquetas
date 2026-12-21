@@ -6,7 +6,7 @@ srv=start_server(); time.sleep(1)
 OK=[]
 def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
 def login(pg):
-    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','aclarasiones@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
+    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','isperval@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
 tip=lambda pg,sel='.pin.draft': pg.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect(),m=document.querySelector('.stage-in').getBoundingClientRect();return [r.left+r.width/2,r.bottom,(r.left+r.width/2-m.left)/m.width,(r.bottom-m.top)/m.height]}",sel)
 fr=lambda box,x,y:((x-box['x'])/box['width'],(y-box['y'])/box['height'])
 near=lambda t,f,e=.004:abs(t[2]-f[0])<e and abs(t[3]-f[1])<e

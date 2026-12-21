@@ -7,7 +7,7 @@ OK=[]
 def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
 with sync_playwright() as p:
     b=browser(p); ctx,pg,errs=page_for(b,390,844); ctx.set_default_timeout(15000)
-    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','aclarasiones@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
+    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','isperval@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
     pg.goto(revurl+'/s/L2'); pg.wait_for_selector('.stage-in img'); time.sleep(1)
     lbl=lambda: pg.inner_text('.zlbl').strip()
     vis=lambda: pg.evaluate("(()=>{const s=document.querySelector('.stage').getBoundingClientRect(),i=document.querySelector('.stage-in').getBoundingClientRect(),t=document.querySelector('.toolbar').getBoundingClientRect();return {sh:s.height,ih:i.height,iw:i.width,sw:s.width,stageBottom:s.bottom,tbTop:t.top,vh:innerHeight}})()")
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     ctx2=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True)
     ctx2.add_init_script("try{localStorage.setItem('rm-guia','1')}catch(e){}")
     p2=ctx2.new_page(); ctx2.set_default_timeout(15000)
-    p2.goto(BASE+'?emu=1#/entrar'); p2.fill('input[type=email]','aclarasiones@gmail.com'); p2.fill('input[type=password]','secreto123'); p2.click('button[type=submit]'); p2.wait_for_selector('text=Proyectos')
+    p2.goto(BASE+'?emu=1#/entrar'); p2.fill('input[type=email]','isperval@gmail.com'); p2.fill('input[type=password]','secreto123'); p2.click('button[type=submit]'); p2.wait_for_selector('text=Proyectos')
     p2.goto(revurl+'/s/L2'); p2.wait_for_selector('.stage-in img'); time.sleep(1.5)
     cdp=ctx2.new_cdp_session(p2)
     def tp(typ,pts): cdp.send('Input.dispatchTouchEvent',{'type':typ,'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in enumerate(pts)]})

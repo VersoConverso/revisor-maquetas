@@ -16,7 +16,7 @@ def visible_full(pg,sel):
 with sync_playwright() as p:
     b=browser(p)
     ca,ad,errs=page_for(b); ca.set_default_timeout(15000)
-    ad.goto(BASE+'?emu=1#/entrar'); ad.fill('input[type=email]','aclarasiones@gmail.com'); ad.fill('input[type=password]','secreto123'); ad.click('button[type=submit]'); ad.wait_for_selector('text=Proyectos')
+    ad.goto(BASE+'?emu=1#/entrar'); ad.fill('input[type=email]','isperval@gmail.com'); ad.fill('input[type=password]','secreto123'); ad.click('button[type=submit]'); ad.wait_for_selector('text=Proyectos')
     ok(ad.locator('.bell').count()==1,'campana en el inicio'); time.sleep(1.5)
     ok(badge(ad)=='','sin avisos al empezar')
     # invitada entra y propone

@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // Revisor de maquetas — reglas de Firestore.
-// Administradores: solo estas cuentas, y solo con el correo VERIFICADO.
-// Para agregar o quitar un administrador, edita la lista de abajo y publica las reglas.
+// Administración: el dueño (isperval@gmail.com, fijo) y los correos que estén en roles/{correo}
+// con el correo VERIFICADO. Se agregan y quitan desde la pantalla «Usuarios» de la app.
 // Las personas invitadas entran con el enlace de la revisión (token) o con una invitación de un solo uso
 // para su correo (invites); sin enlace no ven nada.
 
@@ -11,10 +11,11 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
 
+    // Dueño fijo: siempre es administrador y no se le puede quitar el rol.
+    function isOwner() { return myEmail() == 'isperval@gmail.com'; }
+    // Los demás administradores están en roles/{correo} (los agrega cualquier administrador desde «Usuarios»).
     function isAdmin() {
-      return signedIn()
-        && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.get('email', '') in ['isperval@gmail.com', 'aclarasiones@gmail.com'];
+      return isOwner() || (myEmail() != '' && exists(/databases/$(database)/documents/roles/$(myEmail())));
     }
 
     function revPath(rid) { return /databases/$(database)/documents/reviews/$(rid); }
@@ -72,14 +73,33 @@ service cloud.firestore {
     }
 
     // ---------- Perfil propio ----------
+    // ---------- Roles: un documento por correo de administrador (sin documento = revisor) ----------
+    match /roles/{email} {
+      allow get: if isAdmin() || (myEmail() != '' && myEmail() == email);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && email != 'isperval@gmail.com'
+        && email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$') && email.size() <= 120
+        && request.resource.data.keys().hasOnly(['role', 'by', 'at'])
+        && request.resource.data.role == 'admin'
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow delete: if isAdmin() && email != 'isperval@gmail.com';
+    }
+
     match /users/{uid} {
-      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'email', 'updatedAt'])
         && shortStr(request.resource.data.name, 60)
         && request.resource.data.get('email', '') == request.auth.token.get('email', '');
       match /joined/{rid} {
-        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow read, delete: if (signedIn() && request.auth.uid == uid) || isAdmin();
+        // La administración la crea al asignar la revisión desde «Usuarios»
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['name', 'projectName', 'joinedAt'])
+          && shortStr(request.resource.data.name, 120)
+          && shortStr(request.resource.data.get('projectName', ''), 120);
         allow create, update: if signedIn() && request.auth.uid == uid
           && isMember(rid)
           && request.resource.data.keys().hasOnly(['name', 'projectName', 'joinedAt'])
@@ -93,10 +113,12 @@ service cloud.firestore {
     match /admins/{uid} {
       allow read: if signedIn();
       allow create, update: if isAdmin() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'at'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'at'])
         && shortStr(request.resource.data.name, 60)
+        && request.resource.data.get('email', myEmail()) == myEmail()
         && request.resource.data.at == request.time;
-      allow delete: if isAdmin() && request.auth.uid == uid;
+      // Quien deja de ser administrador se borra solo; también lo borra la administración al quitarle el rol
+      allow delete: if (signedIn() && request.auth.uid == uid) || isAdmin();
     }
 
     // ---------- Avisos (campana) ----------
@@ -164,6 +186,11 @@ service cloud.firestore {
                && get(revPath(rid)).data.get('shareEnabled', false) == true
                && request.resource.data.token == get(/databases/$(database)/documents/reviews/$(rid)/secret/share).data.token)
             || (!('token' in request.resource.data) && request.resource.data.anon == false && inviteJoinOk(rid, uid)));
+        // Asignada por la administración desde «Usuarios» (sin enlace)
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['name', 'assigned', 'anon', 'joinedAt'])
+          && request.resource.data.assigned == true && request.resource.data.anon == false
+          && shortStr(request.resource.data.name, 60) && request.resource.data.name.size() > 0;
         allow update: if signedIn() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && request.resource.data.name is string

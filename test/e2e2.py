@@ -32,7 +32,7 @@ with sync_playwright() as p:
     ctx.close()
     # admin ve todo
     ctx2,pa,errs2=page_for(b)
-    pa.goto(BASE+'?emu=1#/entrar'); pa.fill('input[type=email]','aclarasiones@gmail.com'); pa.fill('input[type=password]','secreto123'); pa.click('button[type=submit]')
+    pa.goto(BASE+'?emu=1#/entrar'); pa.fill('input[type=email]','isperval@gmail.com'); pa.fill('input[type=password]','secreto123'); pa.click('button[type=submit]')
     pa.wait_for_selector('text=Proyectos'); pa.goto(revurl+'?t=revisar'); pa.wait_for_selector('.nitem',timeout=8000)
     pa.click('.chip:has-text("Todas")'); time.sleep(.5); ok(pa.locator('.nitem').count()==2,'admin ve las 2 propuestas')
     pa.click('.chip:has-text("Por revisar")'); time.sleep(.4)

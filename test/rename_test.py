@@ -7,7 +7,7 @@ OK=[]
 def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
 with sync_playwright() as p:
     b=browser(p); ctx,pg,errs=page_for(b,390,844); ctx.set_default_timeout(15000)
-    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','aclarasiones@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
+    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','isperval@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
     pg.goto(revurl); pg.wait_for_selector('.tabs'); old=pg.inner_text('.topbar').strip(); print('antes:',old.replace('\n',' | '))
     pg.goto(BASE+'?emu=1#/'); pg.wait_for_selector('section.proj')
     pg.locator('section.proj').first.locator('button[aria-label="Más sobre el proyecto"]').click(); pg.click('.sheet button:has-text("Cambiar nombre")')

@@ -1,12 +1,12 @@
 import sys; sys.path.insert(0,'.')
 from lib import *
-clear_emulators(); make_user('aclarasiones@gmail.com','secreto123','Aclara',verified=True)
+clear_emulators(); make_user('isperval@gmail.com','secreto123','Aclara',verified=True)
 srv=start_server(); time.sleep(1)
 OK=[]
 def ok(c,m): OK.append(c); print(('PASS ' if c else 'FAIL ')+m)
 with sync_playwright() as p:
     b=browser(p); ctx,pg,errs=page_for(b)
-    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','aclarasiones@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
+    pg.goto(BASE+'?emu=1#/entrar'); pg.fill('input[type=email]','isperval@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Proyectos')
     pg.click('button.btn.primary:has-text("Proyecto")'); pg.fill('.sheet input','P'); pg.click('.sheet button:has-text("Crear")'); pg.wait_for_selector('h3:has-text("P")')
     pg.click('button:has-text("Revisión")'); pg.fill('.sheet input','V1'); pg.click('.sheet button:has-text("Crear")'); pg.wait_for_selector('text=Todavía no hay maquetas')
     pg.click('a:has-text("Cargar maquetas")'); pg.wait_for_selector('#files',state='attached')

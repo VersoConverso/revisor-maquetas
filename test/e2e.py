@@ -5,12 +5,12 @@ OK=[];
 def ok(c,m):
     OK.append((c,m)); print(('PASS ' if c else 'FAIL ')+m)
 clear_emulators()
-make_user('aclarasiones@gmail.com','secreto123','Aclara',verified=True)
+make_user('isperval@gmail.com','secreto123','Aclara',verified=True)
 srv=start_server(); time.sleep(1)
 with sync_playwright() as p:
     b=browser(p); ctx,pg,errs=page_for(b)
     pg.goto(BASE+'?emu=1#/entrar'); pg.wait_for_selector('form')
-    pg.fill('input[type=email]','aclarasiones@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]')
+    pg.fill('input[type=email]','isperval@gmail.com'); pg.fill('input[type=password]','secreto123'); pg.click('button[type=submit]')
     pg.wait_for_selector('text=Proyectos')
     # proyecto
     pg.click('button.btn.primary:has-text("Proyecto")'); pg.fill('.sheet input','Conexiones de la Biblia'); pg.click('.sheet button:has-text("Crear")')

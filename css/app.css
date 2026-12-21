@@ -206,3 +206,11 @@ body.has-tb #toast.act{bottom:calc(250px + env(safe-area-inset-bottom))}
 .bigview-bar{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);border-bottom:1px solid var(--line)}
 .bigview-img{flex:1;overflow:auto;text-align:center;background:var(--fill)}
 .bigview-img img{max-width:100%;height:auto}
+/* Usuarios */
+.user-row{flex-wrap:wrap;gap:var(--s2)}.user-row .grow{min-width:160px}.user-row .seg{flex:none}
+.user-row .seg button{padding:0 var(--s3)}
+.assign{display:flex;flex-direction:column;gap:var(--s3);margin:var(--s3) 0}
+.assign-proj{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s3);border:1px solid var(--line);border-radius:14px}
+.check{display:flex;align-items:center;gap:var(--s2);min-height:40px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.check.sub{padding-left:var(--s5)}.check.dim{opacity:.55}
