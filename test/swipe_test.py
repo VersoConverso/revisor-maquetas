@@ -26,5 +26,12 @@ with sync_playwright() as p:
     ok(pg.locator('.sheet:has-text("marcas sin guardar")').count()==1 and here()=='E1','con marcas sin guardar pregunta antes de pasar')
     pg.click('.sheet button:has-text("Pasar")'); time.sleep(1.2); ok(here()=='L2','con Mover sí pasa (anterior de E1 = L2)')
     pg.keyboard.press('ArrowLeft'); time.sleep(1); ok(here()=='L1','flecha del teclado ←')
+    # deslizar el recuadro verde de la ayuda
+    pg.goto(revurl+'/s/L2'); pg.wait_for_selector('.stage-in img'); time.sleep(.8)
+    hb=pg.locator('.toolbar .hint').bounding_box(); hy=hb['y']+hb['height']/2; hx=hb['x']+hb['width']/2
+    swipe(hx+80,hx-80,hy); ok(here()=='E1','deslizar el recuadro de ayuda a la izquierda: siguiente (E1)')
+    hb=pg.locator('.toolbar .hint').bounding_box(); hy=hb['y']+hb['height']/2
+    swipe(hx-80,hx+80,hy); ok(here()=='L2','deslizarlo a la derecha: anterior (L2)')
+    pg.click('.toolbar .hint button[aria-label="Maqueta anterior"]'); time.sleep(1); ok(here()=='L1','la flecha del recuadro también pasa de maqueta')
     print('ERRS',errs); b.close()
 srv.terminate(); print('RESUMEN',sum(OK),'de',len(OK))
