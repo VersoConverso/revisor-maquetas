@@ -15,6 +15,7 @@ import { pref, setPref, prefsReady } from '../prefs.js';
 import { setupToolbar } from './screen/toolbar.js';
 import { setupCompose } from './screen/compose.js';
 import { setupTyping } from './screen/typing.js';
+import { setupBounce } from './screen/bounce.js';
 import { setReturn } from '../scrollback.js';
 
 export default async (app, rid, sid) => {
@@ -50,6 +51,7 @@ export default async (app, rid, sid) => {
       next ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + next.id, 'aria-label': 'Siguiente', on: { click: (e) => step(e, next) } }, icon('chevR')) : null, menuBtn] }));
 
   setupZoom(C); setupPins(C); setupTools(C); setupToolbar(C); setupCompose(C); setupTyping(C);
+  setupBounce(stage, stageIn, { enabled: () => S.mode === 'ver' && !C.dragging });
 
   const layout = el('div', { class: 'viewer' }, el('div', {}, stageWrap), el('div', { class: 'side stack' },
     s.opens || s.next || (u.admin && s.source) ? el('div', { class: 'note' },

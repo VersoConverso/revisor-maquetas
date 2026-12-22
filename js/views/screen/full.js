@@ -6,6 +6,7 @@ import { store, getShot, notesOf, pinNumber } from '../../store.js';
 import { pref, setPref } from '../../prefs.js';
 import { paintStrokes, parse } from './strokes.js';
 import { pinEl } from './pinshape.js';
+import { setupBounce } from './bounce.js';
 
 export function openFull(C) {
   if (document.querySelector('.full')) return;
@@ -44,6 +45,7 @@ export function openFull(C) {
     img.alt = 'Maqueta ' + s.code; view.scrollTop = 0; paint();
   }
 
+  setupBounce(view, inner, { horizontal: false });
   // Un toque muestra u oculta los controles; deslizar a los lados cambia de maqueta
   let st = null;
   view.addEventListener('pointerdown', (e) => { st = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
