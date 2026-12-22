@@ -16,7 +16,7 @@ with sync_playwright() as p:
     ok(a.locator('.sheet').count()==1,'la guía sale la primera vez'); a.keyboard.press('Escape'); time.sleep(.5)
     if a.locator('.sheet').count(): a.locator('.sheet button').last.click(); time.sleep(.5)
     r=a.evaluate("()=>{const h=document.querySelector('.hint').getBoundingClientRect(),x=document.querySelector('.hint-x').getBoundingClientRect();return [x.left-h.left,x.width,h.height]}"); ok(r[0]<4 and r[1]>=44,'la × está a la izquierda %s'%r); a.screenshot(path='/tmp/p_ayuda.png')
-    a.click('button[aria-label=Dibujar]'); a.locator('.dot').nth(1).click(); time.sleep(.3)
+    a.click('button[aria-label=Dibujar]'); a.locator('.dot').nth(1).click(); a.locator('.wbtn').nth(2).click(); time.sleep(.3)
     h0=a.evaluate("document.querySelector('.stage').clientHeight"); a.click('.hint-x'); time.sleep(.5); ok(a.locator('.hint').count()==0,'la × oculta la ayuda'); a.click('button[aria-label=Mover]'); time.sleep(.3)
     ok(a.locator('.hint').count()==0,'tampoco sale con otra herramienta'); a.screenshot(path='/tmp/p_sin.png')
     a.goto(BASE+'?emu=1#/'); a.wait_for_selector('.avatar'); a.click('.avatar'); a.wait_for_selector('.sheet .switch'); time.sleep(.4); ok(not a.locator('.sheet .switch input').is_checked(),'Mi cuenta dice que están ocultas'); a.screenshot(path='/tmp/p_cuenta.png')
@@ -24,7 +24,7 @@ with sync_playwright() as p:
     # otro dispositivo, misma cuenta
     c=device(b); time.sleep(1); ok(bg(c)=='rgb(14, 14, 14)','otro dispositivo: misma apariencia'); shot(c)
     ok(c.locator('.sheet').count()==0,'otro dispositivo: la guía no se repite'); ok(c.locator('.hint').count()==0,'otro dispositivo: ayudas ocultas')
-    c.click('button[aria-label=Dibujar]'); time.sleep(.3); ok('on' in c.locator('.dot').nth(1).get_attribute('class'),'otro dispositivo: mismo color de trazo')
+    c.click('button[aria-label=Dibujar]'); time.sleep(.3); ok('on' in c.locator('.dot').nth(1).get_attribute('class') and 'on' in c.locator('.wbtn').nth(2).get_attribute('class'),'otro dispositivo: mismo color y grosor de trazo')
     c.goto(BASE+'?emu=1#/'); c.wait_for_selector('.avatar'); c.click('.avatar'); c.locator('.sheet .switch input').check(); c.click('.sheet .seg button:has-text("Automática")'); time.sleep(.8); ok(bg(c)=='rgb(255, 255, 255)','Automática sigue al teléfono'); shot(c); ok(c.locator('.hint').count()==1,'el interruptor vuelve a mostrar las ayudas')
     a.reload(); time.sleep(2); ok(bg(a)=='rgb(255, 255, 255)','el primer dispositivo recibe el cambio al abrir')
     # sin poder guardar en la cuenta: queda aquí y se sube después

@@ -6,8 +6,7 @@ import { go, topbar, onLeave } from '../app.js';
 import { store, openReview, onChange, getShot, notesOf, screenById, pinNumber, isLocked } from '../store.js';
 import { noteCard } from '../notecard.js';
 import { avisosBtn } from '../avisos.js';
-import { COLORES } from '../config.js';
-import { paintStrokes, parse } from './screen/strokes.js';
+import { paintStrokes, parse, readTrazo } from './screen/strokes.js';
 import { pinEl } from './screen/pinshape.js';
 import { setupZoom } from './screen/zoom.js';
 import { setupPins } from './screen/pins.js';
@@ -29,7 +28,7 @@ export default async (app, rid, sid) => {
   const prev = store.screens[idx - 1], next = store.screens[idx + 1];
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const openR = q.get('r') ? q.get('n') : null; // aviso de respuesta: abre las respuestas de esa propuesta
-  const S = { mode: 'ver', color: COLORES.includes(pref('color')) ? pref('color') : COLORES[0], sel: q.get('n') || null, showMarks: true, z: 0, fit: true, cur: null, hist: [], redo: [], composing: false,
+  const S = { mode: 'ver', trazo: readTrazo(pref('color')), sel: q.get('n') || null, showMarks: true, z: 0, fit: true, cur: null, hist: [], redo: [], composing: false,
     draft: { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] } };
 
   const img = el('img', { alt: 'Maqueta ' + s.code, draggable: false });

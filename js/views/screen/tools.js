@@ -1,5 +1,6 @@
 // Herramientas sobre la maqueta: comentar (pin), dibujar, resaltar y borrar, con Deshacer / Rehacer
 import { isLocked } from '../../store.js';
+import { TRAZO } from '../../config.js';
 import { liftOf, clamp01, r4 } from './pins.js';
 
 export function setupTools(C) {
@@ -34,7 +35,8 @@ export function setupTools(C) {
     if (S.mode === 'pin') { C.snap(); S.placing = true; place(e); return; }
     const [x, y] = pt(e);
     if (S.mode === 'erase') { S.erasing = true; S.eraseSnap = snapOf(); erase(x, y); return; }
-    S.cur = { t: S.mode === 'hl' ? 'h' : 'p', c: S.color, w: 0.005, p: [r4(x), r4(y)] };
+    const k = S.trazo[S.mode], T = TRAZO[S.mode];
+    S.cur = { t: S.mode === 'hl' ? 'h' : 'p', c: T.colores[k.c][0], w: T.grosores[k.w], p: [r4(x), r4(y)] };
   });
   canvas.addEventListener('pointermove', (e) => {
     if (S.placing) { place(e); return; }
@@ -51,7 +53,7 @@ export function setupTools(C) {
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
   function erase(x, y) {
     const before = S.draft.strokes.length; const pinBefore = !!S.draft.pin;
-    S.draft.strokes = S.draft.strokes.filter((st) => { for (let i = 0; i < st.p.length; i += 2) if (Math.hypot(st.p[i] - x, st.p[i + 1] - y) < 0.025) return false; return true; });
+    S.draft.strokes = S.draft.strokes.filter((st) => { const near = Math.max(0.025, st.t === 'h' ? 2 * (+st.w || 0) : 0); for (let i = 0; i < st.p.length; i += 2) if (Math.hypot(st.p[i] - x, st.p[i + 1] - y) < near) return false; return true; });
     if (S.draft.pin && Math.hypot(S.draft.pin.x - x, S.draft.pin.y - y) < 0.04) S.draft.pin = null;
     if (before !== S.draft.strokes.length || (pinBefore && !S.draft.pin)) {
       if (S.eraseSnap) { S.hist.push(S.eraseSnap); S.redo = []; S.eraseSnap = null; }

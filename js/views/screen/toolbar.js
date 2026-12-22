@@ -2,7 +2,8 @@
 import { el, icon, clear, confirmSheet, toast } from '../../util.js';
 import { onLeave } from '../../app.js';
 import { isLocked } from '../../store.js';
-import { COLORES } from '../../config.js';
+import { TRAZO, GROSORES } from '../../config.js';
+import { saveTrazo } from './strokes.js';
 import { pref, setPref, onPrefs } from '../../prefs.js';
 
 const HINTS = {
@@ -27,11 +28,18 @@ export function setupToolbar(C) {
     const rowA = el('div', { class: 'trow' }, t('ver', 'hand', 'Mover'), t('pin', 'msg', 'Comentar aquí'), t('pencil', 'pencil', 'Dibujar'), t('hl', 'highlighter', 'Resaltar'), t('erase', 'eraser', 'Borrar'));
     const rowB = el('div', { class: 'trow' }, a('undo', 'Deshacer', C.undo, !S.hist.length), a('redo', 'Rehacer', C.redo, !S.redo.length), el('span', { class: 'toolsep' }), C.zoomEl, el('span', { class: 'toolsep' }),
       a('eye', 'Marcas', () => { S.showMarks = !S.showMarks; C.draw(); C.paintToolbar(); }, false, S.showMarks));
-    const colors = ['pencil', 'hl'].includes(S.mode) ? el('div', { class: 'trow' }, ...COLORES.map((c) => el('button', { class: 'dot' + (S.color === c ? ' on' : ''), style: 'background:' + c, 'aria-label': 'Color', on: { click: () => { S.color = c; setPref('color', c); C.paintToolbar(); } } }))) : null;
+    // Al dibujar o resaltar: color y grosor, arriba de los controles. Cada herramienta recuerda los suyos.
+    const k = S.trazo[S.mode], T = TRAZO[S.mode];
+    const pick = (o) => { Object.assign(k, o); setPref('color', saveTrazo(S.trazo)); C.paintToolbar(); };
+    const colors = T ? el('div', { class: 'trow inks' },
+      ...T.colores.map(([c, name], i) => el('button', { class: 'dot' + (k.c === i ? ' on' : ''), style: 'background:' + c, 'aria-label': name, 'aria-pressed': k.c === i, on: { click: () => pick({ c: i }) } })),
+      el('span', { class: 'toolsep' }),
+      ...GROSORES.map((name, i) => el('button', { class: 'wbtn' + (k.w === i ? ' on' : ''), 'aria-label': name, title: name, 'aria-pressed': k.w === i, on: { click: () => pick({ w: i }) } },
+        el('span', { class: 'w' + i + (S.mode === 'hl' ? ' h' : ''), style: 'background:' + T.colores[k.c][0] })))) : null;
     let parts;
     if (S.composing) {
       // Proponer en un solo paso: la caja del comentario va aquí abajo, la maqueta (y su pin) siguen a la vista
-      parts = [C.composerPanel(), rowA, rowB, colors, el('div', { class: 'row' },
+      parts = [C.composerPanel(), colors, rowA, rowB, el('div', { class: 'row' },
         el('button', { class: 'btn ghost', text: S.draft.editId ? 'Cancelar edición' : 'Descartar', on: { click: () => C.reset() } }),
         el('div', { class: 'grow' }, el('button', { class: 'btn primary block', text: 'Guardar', on: { click: (ev) => C.saveDraft(C.cText.value.trim(), ev.currentTarget) } })))];
     } else {
@@ -47,7 +55,7 @@ export function setupToolbar(C) {
         if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
         C.goTo(dx < 0 ? next : prev);
       });
-      parts = [pref('ayudas') ? hintEl : null, rowA, rowB, colors,
+      parts = [pref('ayudas') ? hintEl : null, colors, rowA, rowB,
         el('button', { class: 'btn primary block', on: { click: () => C.compose() } }, icon(C.hasDraft() ? 'check' : 'plus', 18), C.hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta')];
     }
     toolbar.append(...parts.filter(Boolean));

@@ -22,4 +22,9 @@ export const tipoLabel = (t) => TIPOS[t] || TIPOS_NUEVO[t] || 'Cambiar';
 export const ESTADOS = {
   propuesto: 'Propuesto', aprobado: 'Aprobado', descartado: 'Descartado', detalle: 'Falta detalle', hecho: 'Hecho'
 };
-export const COLORES = ['#D1242F', '#1A7F37', '#0969DA', '#BF8700'];
+// Colores vivos y grosores (fracción del ancho de la maqueta). Al dibujar no hay amarillo: en una línea sobre blanco no se ve.
+export const TRAZO = {
+  pencil: { colores: [['#FF1744', 'Rojo'], ['#FF7A00', 'Naranja'], ['#00C853', 'Verde'], ['#0091FF', 'Azul'], ['#F500B8', 'Fucsia']], grosores: [0.004, 0.007, 0.013] },
+  hl: { colores: [['#FFE500', 'Amarillo'], ['#3DF03D', 'Verde'], ['#FF3DA5', 'Rosa'], ['#1FD1FF', 'Celeste'], ['#FF8A1F', 'Naranja']], grosores: [0.007, 0.012, 0.02] }
+};
+export const GROSORES = ['Fino', 'Medio', 'Grueso'];
