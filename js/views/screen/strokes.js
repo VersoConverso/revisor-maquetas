@@ -1,11 +1,13 @@
 // Trazos de una propuesta: lectura segura y dibujo sobre un canvas
+import { GROSOR_MAX } from '../../config.js';
 export const parse = (n) => { try { const a = JSON.parse(n.strokes || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
-// Último color y grosor de cada herramienta, en cuatro cifras: color y grosor al dibujar, color y grosor al resaltar
+// Último color y grosor (1 a 20) de cada herramienta en seis cifras: color y grosor al dibujar, color y grosor al resaltar
 export function readTrazo(v) {
-  const m = (/^[0-4][0-2][0-4][0-2]$/.test(v) ? v : '0101').split('').map(Number);
-  return { pencil: { c: m[0], w: m[1] }, hl: { c: m[2], w: m[3] } };
+  const m = /^([0-4])(\d\d)([0-4])(\d\d)$/.exec(v) || [0, 0, 7, 0, 6], w = (n) => Math.min(GROSOR_MAX, Math.max(1, +n));
+  return { pencil: { c: +m[1], w: w(m[2]) }, hl: { c: +m[3], w: w(m[4]) } };
 }
-export const saveTrazo = (t) => '' + t.pencil.c + t.pencil.w + t.hl.c + t.hl.w;
+const two = (n) => String(n).padStart(2, '0');
+export const saveTrazo = (t) => t.pencil.c + two(t.pencil.w) + t.hl.c + two(t.hl.w);
 export function paintStrokes(ctx, W, H, strokes, alpha = 1) {
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const s of strokes) {

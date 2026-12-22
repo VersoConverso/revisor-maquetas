@@ -36,7 +36,7 @@ export function setupTools(C) {
     const [x, y] = pt(e);
     if (S.mode === 'erase') { S.erasing = true; S.eraseSnap = snapOf(); erase(x, y); return; }
     const k = S.trazo[S.mode], T = TRAZO[S.mode];
-    S.cur = { t: S.mode === 'hl' ? 'h' : 'p', c: T.colores[k.c][0], w: T.grosores[k.w], p: [r4(x), r4(y)] };
+    S.cur = { t: S.mode === 'hl' ? 'h' : 'p', c: T.colores[k.c][0], w: T.grueso(k.w), p: [r4(x), r4(y)] };
   });
   canvas.addEventListener('pointermove', (e) => {
     if (S.placing) { place(e); return; }
