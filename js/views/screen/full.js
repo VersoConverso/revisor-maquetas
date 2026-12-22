@@ -8,6 +8,7 @@ import { paintStrokes, parse } from './strokes.js';
 import { pinEl } from './pinshape.js';
 import { onSwipe } from './swipe.js';
 import { setupBounce } from './bounce.js';
+import { setupSlide } from './slide.js';
 
 export function openFull(C) {
   if (document.querySelector('.full')) return;
@@ -15,7 +16,7 @@ export function openFull(C) {
   const img = el('img', { draggable: false }), canvas = el('canvas'), pins = el('div');
   const inner = el('div', { class: 'full-in' }, img, canvas, pins);
   const view = el('div', { class: 'full-view' }, inner);
-  const title = el('div', { class: 'tb-title tb-main' });
+  const name = el('div', { class: 'tb-main' }), spot = el('div', { class: 'tb-sub' }), title = el('div', { class: 'tb-title' }, name, spot);
   const b = (ic, label, fn) => el('button', { class: 'iconbtn', 'aria-label': label, title: label, on: { click: fn } }, icon(ic));
   const eye = b('eye', 'Ver marcas', () => { marks = !marks; paint(); });
   const prev = b('chevL', 'Anterior', () => show(i - 1)), next = b('chevR', 'Siguiente', () => show(i + 1));
@@ -39,17 +40,20 @@ export function openFull(C) {
   async function show(k) {
     const s = store.screens[k]; if (!s) return;
     i = k; const t = ++turn;
-    title.textContent = s.code + ' · ' + s.title; prev.disabled = !k; next.disabled = k === store.screens.length - 1;
+    name.textContent = s.code + ' · ' + s.title; spot.textContent = (k + 1) + ' de ' + store.screens.length; prev.disabled = !k; next.disabled = k === store.screens.length - 1;
     const src = await getShot(s.id).catch(() => null); if (t !== turn || closed) return;
     if (src) { img.src = src; await img.decode().catch(() => {}); } else { img.removeAttribute('src'); toast('Esta maqueta aún no tiene imagen.'); }
     if (t !== turn || closed) return;
-    img.alt = 'Maqueta ' + s.code; view.scrollTop = 0; paint();
+    img.alt = 'Maqueta ' + s.code; view.scrollTop = 0; paint(); slide.reset(); slide.prepare();
   }
 
-  setupBounce(view, inner, { horizontal: false });
+  // La vecina, del tamaño que tendrá: al ancho en vertical, a lo alto en horizontal
+  const size = (im) => { const wide = matchMedia('(orientation:landscape)').matches; im.style.width = wide ? 'auto' : view.clientWidth + 'px'; im.style.height = wide ? view.clientHeight + 'px' : 'auto'; };
+  const slide = setupSlide({ frame: view, near: (d) => store.screens[i + d], size, go: (s, d) => show(i + d) });
+  setupBounce(view, inner, { slide });
   // Un toque muestra u oculta los controles, dos salen; deslizar a los lados cambia de maqueta
   let st = null, tap = null;
-  onSwipe(bar, (d) => show(i + d));
+  onSwipe(bar, slide);
   view.addEventListener('pointerdown', (e) => { st = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
   view.addEventListener('pointercancel', () => { st = null; });
   view.addEventListener('pointerup', (e) => {
@@ -58,7 +62,7 @@ export function openFull(C) {
       if (tap) { clearTimeout(tap); tap = null; leave(); return; } // dos toques: salir
       tap = setTimeout(() => { tap = null; controls(!box.classList.contains('ctl')); }, 260);
     }
-    else if (Math.abs(dx) > 60 && Math.abs(dy) < Math.abs(dx) * 0.6) show(i + (dx < 0 ? 1 : -1));
+    else if (e.pointerType === 'mouse' && Math.abs(dx) > 60 && Math.abs(dy) < Math.abs(dx) * 0.6) slide.play(dx < 0 ? 1 : -1); // con el dedo lo hace slide.js
   });
 
   // Se abre como un paso del historial: «regresar» del teléfono solo cierra esta vista

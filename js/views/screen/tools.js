@@ -4,7 +4,7 @@ import { TRAZO } from '../../config.js';
 import { liftOf, clamp01, r4 } from './pins.js';
 
 export function setupTools(C) {
-  const { S, canvas, stageIn } = C;
+  const { S, canvas, stage, stageIn } = C;
   // Historial de marcas del borrador (pin y trazos)
   const snapOf = () => JSON.stringify({ pin: S.draft.pin, strokes: S.draft.strokes });
   C.snap = () => { S.hist.push(snapOf()); if (S.hist.length > 100) S.hist.shift(); S.redo = []; };
@@ -29,8 +29,18 @@ export function setupTools(C) {
     S.draft.pin = { x: r4(clamp01((e.clientX - r.left) / r.width)), y: r4(clamp01((e.clientY - liftOf(e) - r.top) / r.height)) };
     S.lifting = true; C.draw();
   };
+  // Segundo dedo: es para mover o acercar. La marca que apenas empezaba se quita; un trazo ya avanzado se conserva.
+  let before = null;
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary || !(S.placing || S.erasing || S.cur)) return;
+    if (!S.placing && Date.now() - before.t > 500) { end(); return; }
+    const d = JSON.parse(before.marks), er = S.erasing;
+    Object.assign(S, { hist: before.hist, redo: before.redo, composing: before.composing, placing: false, lifting: false, erasing: false, eraseSnap: null, cur: null });
+    S.draft.pin = d.pin; S.draft.strokes = d.strokes; C.draw(); if (er) C.paintToolbar();
+  });
   canvas.addEventListener('pointerdown', (e) => {
-    if (S.mode === 'ver' || isLocked()) return;
+    if (S.mode === 'ver' || isLocked() || !e.isPrimary) return;
+    before = { t: Date.now(), marks: snapOf(), hist: [...S.hist], redo: [...S.redo], composing: S.composing };
     e.preventDefault(); canvas.setPointerCapture(e.pointerId);
     if (S.mode === 'pin') { C.snap(); S.placing = true; place(e); return; }
     const [x, y] = pt(e);
@@ -39,6 +49,7 @@ export function setupTools(C) {
     S.cur = { t: S.mode === 'hl' ? 'h' : 'p', c: T.colores[k.c][0], w: T.grueso(k.w), p: [r4(x), r4(y)] };
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary) return;
     if (S.placing) { place(e); return; }
     if (S.erasing) { const [x, y] = pt(e); erase(x, y); return; }
     if (!S.cur) return; const [x, y] = pt(e);
@@ -50,7 +61,7 @@ export function setupTools(C) {
     S.erasing = false; S.eraseSnap = null;
     if (S.cur) { if (S.cur.p.length >= 2) { C.snap(); S.draft.strokes.push(S.cur); } S.cur = null; C.draw(); C.paintToolbar(); }
   };
-  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => { if (e.isPrimary) end(); });
   function erase(x, y) {
     const before = S.draft.strokes.length; const pinBefore = !!S.draft.pin;
     S.draft.strokes = S.draft.strokes.filter((st) => { const near = Math.max(0.025, st.t === 'h' ? 2 * (+st.w || 0) : 0); for (let i = 0; i < st.p.length; i += 2) if (Math.hypot(st.p[i] - x, st.p[i + 1] - y) < near) return false; return true; });

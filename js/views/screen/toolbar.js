@@ -4,11 +4,12 @@ import { onLeave } from '../../app.js';
 import { isLocked } from '../../store.js';
 import { TRAZO, GROSOR_MAX } from '../../config.js';
 import { onSwipe } from './swipe.js';
+import { setupSlide, handOff } from './slide.js';
 import { saveTrazo } from './strokes.js';
 import { pref, setPref, onPrefs } from '../../prefs.js';
 
 const HINTS = {
-  ver: 'Desliza para recorrer la maqueta. Elige otra herramienta para marcar.',
+  ver: 'Desliza a los lados para pasar de maqueta. Elige otra herramienta para marcar.',
   pin: 'Toca la maqueta donde quieras comentar',
   pencil: 'Dibuja con el dedo sobre la maqueta para rodear lo que cambiarías',
   hl: 'Pasa el dedo sobre la zona que quieres resaltar',
@@ -50,7 +51,8 @@ export function setupToolbar(C) {
   }
 
   // Deslizar sobre los controles pasa de maqueta con cualquier herramienta (ahí no se dibuja); al escribir un comentario, no
-  onSwipe(toolbar, (d) => C.goTo(d > 0 ? next : prev), () => !S.composing);
+  const slide = C.slide = setupSlide({ frame: C.stage, near: (d) => (d > 0 ? next : prev), size: C.sizeLike, ask: C.hasDraft, go: (s, d, ghost) => C.goTo(s, ghost) });
+  onSwipe(toolbar, slide, () => !S.composing);
 
   C.paintToolbar = () => {
     clear(toolbar);
@@ -98,13 +100,15 @@ export function setupToolbar(C) {
   // Deslizar desde las orillas de la pantalla (solo con «Mover») pasa a la maqueta anterior o siguiente
   const edges = ['l', 'r'].map((side) => {
     const d = el('div', { class: 'edge ' + side, 'aria-hidden': 'true' }); let start = null;
-    d.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; try { d.setPointerCapture(e.pointerId); } catch {} });
-    d.addEventListener('pointercancel', () => { start = null; });
-    d.addEventListener('pointerup', (e) => {
-      if (!start) return; const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
-      if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-      C.goTo(dx < 0 ? next : prev);
+    const drop = () => { if (start?.on) slide.cancel(); start = null; };
+    d.addEventListener('pointerdown', (e) => { if (!e.isPrimary) { drop(); return; } start = { x: e.clientX, y: e.clientY }; try { d.setPointerCapture(e.pointerId); } catch {} });
+    d.addEventListener('pointercancel', drop);
+    d.addEventListener('pointermove', (e) => {
+      if (!start || !e.isPrimary) return; const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!start.on && (Math.abs(dx) < 10 || Math.abs(dy) > Math.abs(dx) * 0.6)) return;
+      start.on = true; slide.move(dx);
     });
+    d.addEventListener('pointerup', () => { if (start?.on) slide.end(); start = null; });
     document.body.append(d); return d;
   });
   onLeave(() => edges.forEach((d) => d.remove()));
@@ -113,11 +117,11 @@ export function setupToolbar(C) {
     edges[0].classList.toggle('has', !!prev); edges[1].classList.toggle('has', !!next);
     for (const d of edges) { d.style.top = top + 'px'; d.style.bottom = (toolbar.offsetHeight || 0) + 'px'; d.style.pointerEvents = S.mode === 'ver' ? 'auto' : 'none'; }
   };
-  C.goTo = async (target) => {
+  C.goTo = async (target, ghost) => {
     if (!target) return;
     if (C.hasDraft() && !(await confirmSheet({ title: '¿Pasar a otra maqueta?', text: 'Tienes marcas sin guardar; se perderán.', ok: 'Pasar' }))) return;
     // Sin sumar al historial: «regresar» del teléfono vuelve a la lista, no a cada maqueta recorrida
-    C.keepZoom(); location.replace('#/r/' + rid + '/s/' + target.id);
+    C.keepZoom(); if (ghost) handOff(ghost); location.replace('#/r/' + rid + '/s/' + target.id);
   };
   const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet, .full')) return; if (e.key === 'ArrowLeft') C.goTo(prev); else if (e.key === 'ArrowRight') C.goTo(next); };
   document.addEventListener('keydown', onKey); onLeave(() => document.removeEventListener('keydown', onKey));

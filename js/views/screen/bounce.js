@@ -1,12 +1,15 @@
 // Rebote: si la maqueta ya se ve completa (o llegó a su orilla), sigue un poco al dedo y vuelve a su lugar.
 // Así se nota que responde y que no hay más que recorrer.
-const MAX = 90, BACK = 320; // px que cede como mucho · ms para volver
+// A los lados, si se ve todo el ancho, pasa de maqueta (slide.js).
+import { soften } from './slide.js';
 
-export function setupBounce(box, inner, { enabled = () => true, horizontal = true } = {}) {
+const BACK = 320; // ms para volver
+
+export function setupBounce(box, inner, { enabled = () => true, slide } = {}) {
   let st = null, timer = null;
-  const soft = (d) => Math.sign(d) * MAX * (1 - 1 / (Math.abs(d) * 0.55 / MAX + 1));
   const back = () => {
     const on = st && st.axis; st = null; if (!on) return;
+    if (on === 'slide') { slide.cancel(); return; }
     inner.style.transition = matchMedia('(prefers-reduced-motion:reduce)').matches ? 'none' : 'transform ' + BACK + 'ms cubic-bezier(.2,.8,.3,1)';
     inner.style.transform = 'none';
     timer = setTimeout(() => { inner.style.transition = ''; inner.style.transform = ''; box.style.overflow = ''; }, BACK);
@@ -24,12 +27,14 @@ export function setupBounce(box, inner, { enabled = () => true, horizontal = tru
       if (Math.hypot(dx, dy) < 3) return;
       const v = Math.abs(dy) >= Math.abs(dx), d = v ? dy : dx;
       const pos = v ? box.scrollTop : box.scrollLeft, max = v ? box.scrollHeight - box.clientHeight : box.scrollWidth - box.clientWidth;
+      if (!v && max <= 1 && e.cancelable) st.axis = 'slide';
       // Si todavía hay hacia dónde recorrer, se recorre normal
-      if ((!v && !horizontal) || !e.cancelable || (d > 0 ? pos > 1 : pos < max - 1)) { st = null; return; }
-      st.axis = v ? 'Y' : 'X'; box.style.overflow = 'hidden';
+      else if (!e.cancelable || (d > 0 ? pos > 1 : pos < max - 1)) { st = null; return; }
+      else { st.axis = v ? 'Y' : 'X'; box.style.overflow = 'hidden'; }
     }
     e.preventDefault();
-    inner.style.transform = 'translate' + st.axis + '(' + soft(st.axis === 'Y' ? dy : dx).toFixed(1) + 'px)';
+    if (st.axis === 'slide') { slide.move(dx); return; }
+    inner.style.transform = 'translate' + st.axis + '(' + soften(st.axis === 'Y' ? dy : dx).toFixed(1) + 'px)';
   }, { passive: false });
-  box.addEventListener('touchend', back); box.addEventListener('touchcancel', back);
+  box.addEventListener('touchend', () => { if (st?.axis === 'slide') { st = null; slide.end(); } else back(); }); box.addEventListener('touchcancel', back);
 }

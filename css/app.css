@@ -264,3 +264,7 @@ body.typing .fullbtn{display:none}
 .w-range::-moz-range-thumb{width:var(--d);height:var(--d);border:0;border-radius:50%;background:var(--c)}
 .w-ghost{position:absolute;left:50%;top:50%;width:40%;transform:translate(-50%,-50%);border-radius:99px;pointer-events:none;z-index:4}
 .toolbar,.full-bar{touch-action:pan-y}
+/* Pasar de maqueta como en una galería */
+.sliding{overflow:clip}.full{overflow:hidden}
+.slide-ghost{position:absolute;left:0;top:0;overflow:hidden;background:var(--fill);text-align:center;line-height:0;pointer-events:none}.slide-ghost img{display:inline-block;vertical-align:top;max-width:none}
+.slide-ghost.handoff{position:fixed;z-index:11}

@@ -16,6 +16,7 @@ import { setupToolbar } from './screen/toolbar.js';
 import { setupCompose } from './screen/compose.js';
 import { setupTyping } from './screen/typing.js';
 import { setupBounce } from './screen/bounce.js';
+import { landed } from './screen/slide.js';
 import { setReturn } from '../scrollback.js';
 
 export default async (app, rid, sid) => {
@@ -45,13 +46,13 @@ export default async (app, rid, sid) => {
 
   const step = (e, target) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); C.goTo(target); };
   const menuBtn = u.admin ? el('button', { class: 'iconbtn', 'aria-label': 'Más opciones', on: { click: async () => (await import('./screen/adminmenu.js')).adminMenu(C, s) } }, icon('more')) : null;
-  app.append(topbar({ title: s.code + ' · ' + s.title, sub: s.section, back: '#/r/' + rid,
+  app.append(topbar({ title: s.code + ' · ' + s.title, sub: [(idx + 1) + ' de ' + store.screens.length, s.section].filter(Boolean).join(' · '), back: '#/r/' + rid,
     actions: [avisosBtn(), el('button', { class: 'iconbtn', 'aria-label': 'Cómo se usa', title: 'Cómo se usa', on: { click: () => C.guide() } }, icon('help')),
       prev ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + prev.id, 'aria-label': 'Anterior', on: { click: (e) => step(e, prev) } }, icon('chevL')) : null,
       next ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + next.id, 'aria-label': 'Siguiente', on: { click: (e) => step(e, next) } }, icon('chevR')) : null, menuBtn] }));
 
   setupZoom(C); setupPins(C); setupTools(C); setupToolbar(C); setupCompose(C); setupTyping(C);
-  setupBounce(stage, stageIn, { enabled: () => S.mode === 'ver' && !C.dragging });
+  setupBounce(stage, stageIn, { enabled: () => S.mode === 'ver' && !C.dragging, slide: C.slide });
 
   const layout = el('div', { class: 'viewer' }, el('div', {}, stageWrap), el('div', { class: 'side stack' },
     s.opens || s.next || (u.admin && s.source) ? el('div', { class: 'note' },
@@ -122,6 +123,7 @@ export default async (app, rid, sid) => {
   const onLink = (e) => { if (e.target.closest?.('a[href^="#/r/' + rid + '/s/"]')) C.keepZoom(); };
   app.addEventListener('click', onLink, true); onLeave(() => app.removeEventListener('click', onLink, true));
   C.setMode(); C.paintToolbar(); paintNotes(); draw();
+  stage.scrollTop = stage.scrollLeft = 0; landed(); C.slide.prepare();
   onLeave(onChange(() => { paintNotes(); draw(); C.repaint(); }));
   // Desde un aviso: la propuesta queda completa a la vista y se resalta (espera a que carguen las respuestas)
   if (S.sel) setTimeout(() => focusCard(notesBox.querySelector('[data-id="' + S.sel + '"]')), openR ? 700 : 350);

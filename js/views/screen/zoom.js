@@ -35,13 +35,21 @@ export function setupZoom(C) {
   zIn.addEventListener('click', () => setZoom(S.z * 1.25));
   zLbl.addEventListener('click', () => setZoom(S.z <= minZ() + 0.001 ? 1 : minZ()));
 
-  // Pellizcar con dos dedos (con «Mover») y Ctrl + rueda en la computadora
-  let pinch = null; const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-  stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && S.mode === 'ver') { pinch = { d: dist(e.touches[0], e.touches[1]) || 1, z: S.z }; stage.style.overflow = 'hidden'; e.preventDefault(); } }, { passive: false });
+  // Tamaño que tendrá la maqueta vecina con el zoom que se lleva
+  C.sizeLike = (im) => {
+    const W = stage.clientWidth, H = stage.clientHeight, iw = im.naturalWidth, ih = im.naturalHeight; if (!iw) return;
+    const mn = Math.min(1, H * iw / (W * ih)); im.style.width = Math.round(W * (S.z <= minZ() + 0.001 ? mn : Math.max(mn, S.z))) + 'px';
+  };
+
+  // Dos dedos, con cualquier herramienta: acercar y mover a la vez. Ctrl + rueda en la computadora
+  let pinch = null; const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+  const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  stage.addEventListener('touchstart', (e) => { if (e.touches.length === 2 && !C.dragging) { pinch = { d: dist(e.touches[0], e.touches[1]) || 1, z: S.z, ...mid(e.touches[0], e.touches[1]) }; stage.style.overflow = 'hidden'; e.preventDefault(); } }, { passive: false });
   stage.addEventListener('touchmove', (e) => {
     if (!pinch || e.touches.length !== 2) return; e.preventDefault();
     const [a, b] = e.touches; const r = stage.getBoundingClientRect();
-    setZoom(pinch.z * dist(a, b) / pinch.d, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+    const m = mid(a, b); stage.scrollLeft -= m.x - pinch.x; stage.scrollTop -= m.y - pinch.y; pinch.x = m.x; pinch.y = m.y;
+    setZoom(pinch.z * dist(a, b) / pinch.d, m.x - r.left, m.y - r.top);
   }, { passive: false });
   stage.addEventListener('touchend', (e) => { if (e.touches.length < 2 && pinch) { pinch = null; stage.style.overflow = ''; } });
   stage.addEventListener('touchcancel', () => { pinch = null; stage.style.overflow = ''; });
