@@ -1,8 +1,9 @@
-// Barra de herramientas de abajo, deslizar entre maquetas (orillas, recuadro de ayuda y teclado)
+// Barra de herramientas de abajo, deslizar entre maquetas (orillas, controles y teclado)
 import { el, icon, clear, confirmSheet, toast } from '../../util.js';
 import { onLeave } from '../../app.js';
 import { isLocked } from '../../store.js';
 import { TRAZO, GROSOR_MAX } from '../../config.js';
+import { onSwipe } from './swipe.js';
 import { saveTrazo } from './strokes.js';
 import { pref, setPref, onPrefs } from '../../prefs.js';
 
@@ -48,6 +49,9 @@ export function setupToolbar(C) {
     return btn;
   }
 
+  // Deslizar sobre los controles pasa de maqueta con cualquier herramienta (ahí no se dibuja); al escribir un comentario, no
+  onSwipe(toolbar, (d) => C.goTo(d > 0 ? next : prev), () => !S.composing);
+
   C.paintToolbar = () => {
     clear(toolbar);
     toolbar.classList.toggle('compact', !!S.composing && !isLocked());
@@ -71,18 +75,9 @@ export function setupToolbar(C) {
         el('button', { class: 'btn ghost', text: S.draft.editId ? 'Cancelar edición' : 'Descartar', on: { click: () => C.reset() } }),
         el('div', { class: 'grow' }, el('button', { class: 'btn primary block', text: 'Guardar', on: { click: (ev) => C.saveDraft(C.cText.value.trim(), ev.currentTarget) } })))];
     } else {
-      // El recuadro de la ayuda también sirve para pasar de maqueta: se desliza a izquierda o derecha
       const hint = S.mode === 'ver' && C.hasDraft() ? 'Cuando termines, toca «Guardar propuesta»' : HINTS[S.mode];
       const hintEl = el('div', { class: 'hint has-x' },
         el('button', { class: 'hint-x', 'aria-label': 'Ocultar las ayudas', on: { click: async () => { toast('Ayudas ocultas. Vuelve a mostrarlas en «Mi cuenta».'); await setPref('ayudas', false); } } }, icon('x', 18)), el('span', { text: hint }));
-      let hs = null;
-      hintEl.addEventListener('pointerdown', (e) => { hs = { x: e.clientX, y: e.clientY }; });
-      hintEl.addEventListener('pointercancel', () => { hs = null; });
-      hintEl.addEventListener('pointerup', (e) => {
-        if (!hs) return; const dx = e.clientX - hs.x, dy = e.clientY - hs.y; hs = null;
-        if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-        C.goTo(dx < 0 ? next : prev);
-      });
       parts = [pref('ayudas') ? hintEl : null, colors, rowA, rowB,
         el('button', { class: 'btn primary block', on: { click: () => C.compose() } }, icon(C.hasDraft() ? 'check' : 'plus', 18), C.hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta')];
     }

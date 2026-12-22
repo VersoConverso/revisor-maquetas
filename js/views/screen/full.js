@@ -6,6 +6,7 @@ import { store, getShot, notesOf, pinNumber } from '../../store.js';
 import { pref, setPref } from '../../prefs.js';
 import { paintStrokes, parse } from './strokes.js';
 import { pinEl } from './pinshape.js';
+import { onSwipe } from './swipe.js';
 import { setupBounce } from './bounce.js';
 
 export function openFull(C) {
@@ -46,20 +47,24 @@ export function openFull(C) {
   }
 
   setupBounce(view, inner, { horizontal: false });
-  // Un toque muestra u oculta los controles; deslizar a los lados cambia de maqueta
-  let st = null;
+  // Un toque muestra u oculta los controles, dos salen; deslizar a los lados cambia de maqueta
+  let st = null, tap = null;
+  onSwipe(bar, (d) => show(i + d));
   view.addEventListener('pointerdown', (e) => { st = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
   view.addEventListener('pointercancel', () => { st = null; });
   view.addEventListener('pointerup', (e) => {
     if (!st) return; const dx = e.clientX - st.x, dy = e.clientY - st.y; st = null;
-    if (Math.hypot(dx, dy) < 10) controls(!box.classList.contains('ctl'));
+    if (Math.hypot(dx, dy) < 10) {
+      if (tap) { clearTimeout(tap); tap = null; leave(); return; } // dos toques: salir
+      tap = setTimeout(() => { tap = null; controls(!box.classList.contains('ctl')); }, 260);
+    }
     else if (Math.abs(dx) > 60 && Math.abs(dy) < Math.abs(dx) * 0.6) show(i + (dx < 0 ? 1 : -1));
   });
 
   // Se abre como un paso del historial: «regresar» del teléfono solo cierra esta vista
   const leave = () => { if (!closed && !asked) { asked = true; history.back(); } };
   const close = (moved) => {
-    if (closed) return; closed = true;
+    if (closed) return; closed = true; clearTimeout(tap);
     removeEventListener('popstate', onPop); document.removeEventListener('keydown', onKey, true); document.removeEventListener('fullscreenchange', onFs);
     ro.disconnect(); box.remove(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (moved && store.screens[i] && store.screens[i].id !== C.sid) C.goTo(store.screens[i]); // se queda en la maqueta que se estaba viendo
@@ -76,5 +81,5 @@ export function openFull(C) {
   onLeave(() => close(false));
   document.body.append(box); controls(false); show(i);
   box.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); // en iPhone no existe: queda sobre toda la página
-  if (!pref('pantalla')) { setPref('pantalla', true); const h = el('div', { class: 'full-hint', text: 'Toca la pantalla para ver los controles' }); box.append(h); setTimeout(() => h.remove(), 2800); }
+  if (!pref('pantalla')) { setPref('pantalla', true); const h = el('div', { class: 'full-hint', text: 'Un toque: controles · Dos toques: salir' }); box.append(h); setTimeout(() => h.remove(), 2800); }
 }
