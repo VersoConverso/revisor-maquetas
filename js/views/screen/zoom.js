@@ -35,10 +35,13 @@ export function setupZoom(C) {
   zIn.addEventListener('click', () => setZoom(S.z * 1.25));
   zLbl.addEventListener('click', () => setZoom(S.z <= minZ() + 0.001 ? 1 : minZ()));
 
+  // Zoom que se lleva a la otra maqueta; al ver propuestas, el que había antes de abrirlas
+  const carry = () => S.viewBack || { z: S.z, fit: S.z <= minZ() + 0.001 };
+
   // Tamaño que tendrá la maqueta vecina con el zoom que se lleva
   C.sizeLike = (im) => {
     const W = stage.clientWidth, H = stage.clientHeight, iw = im.naturalWidth, ih = im.naturalHeight; if (!iw) return;
-    const mn = Math.min(1, H * iw / (W * ih)); im.style.width = Math.round(W * (S.z <= minZ() + 0.001 ? mn : Math.max(mn, S.z))) + 'px';
+    const mn = Math.min(1, H * iw / (W * ih)); im.style.width = Math.round(W * (carry().fit ? mn : Math.max(mn, carry().z))) + 'px';
   };
 
   // Dos dedos, con cualquier herramienta: acercar y mover a la vez. Ctrl + rueda en la computadora
@@ -82,5 +85,5 @@ export function setupZoom(C) {
 
   // Siempre empieza con la maqueta completa; si vienes de otra maqueta, conserva el zoom que traías
   if (carryZoom != null) { S.z = carryZoom === 'toda' ? 0 : carryZoom; S.fit = carryZoom === 'toda'; carryZoom = null; }
-  C.keepZoom = () => { carryZoom = S.z <= minZ() + 0.001 ? 'toda' : S.z; };
+  C.keepZoom = () => { carryZoom = carry().fit ? 'toda' : carry().z; };
 }

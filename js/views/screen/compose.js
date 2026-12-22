@@ -8,8 +8,9 @@ export function setupCompose(C) {
   const { S, sid } = C;
   const pinWord = () => (S.draft.pin ? 'pin ' + C.draftNumber() : '');
 
-  C.reset = () => { S.hist = []; S.redo = []; S.composing = false; S.draft = { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] }; C.draw(); C.paintToolbar(); };
+  C.reset = () => { S.sel = null; S.hist = []; S.redo = []; S.composing = false; S.draft = { editId: null, tipo: 'cambiar', text: '', pin: null, strokes: [] }; C.draw(); C.paintToolbar(); };
   C.edit = (n) => {
+    C.dropView();
     S.hist = []; S.redo = []; S.draft = { editId: n.id, tipo: n.tipo, text: n.text, pin: n.pin, strokes: parse(n) }; S.sel = n.id; S.composing = true;
     C.draw(); C.paintToolbar(); if (n.pin) window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -71,7 +72,7 @@ export function setupCompose(C) {
       b.append(el('h2', { text: 'Así propones un cambio' }),
         step('1', 'Comenta o dibuja', 'Toca «Comentar aquí» y mantén el dedo sobre la maqueta: el pin se ve arriba de tu dedo. Suelta donde quieras comentar. O usa «Dibujar» para rodear lo que cambiarías.'),
         step('2', 'Cuéntanos el cambio', 'Abajo aparece una caja para escribir qué cambiarías en ese punto. Mantén presionado el pin para moverlo.'),
-        step('3', 'Guarda', 'Tu propuesta queda en la lista. Puedes editarla, borrarla o deshacer.'),
+        step('3', 'Guarda', 'Toca un pin o el botón «propuestas» para leerlas una por una. Desde ahí puedes responder, y editar o borrar la tuya.'),
         el('p', { class: 'muted small', text: 'Para pasar a otra maqueta, con «Mover» elegido desliza la maqueta a los lados; con otra herramienta, desliza sobre los controles. Dos dedos la acercan y la mueven siempre. Doble toque con «Mover»: acerca o ve toda. El botón de la esquina la muestra a pantalla completa, como en la app. Puedes volver a ver esta guía con el botón «?» de arriba.' }),
         el('button', { class: 'btn primary block', text: 'Entendido', on: { click: close } }));
     });

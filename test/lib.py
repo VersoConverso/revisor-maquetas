@@ -25,3 +25,12 @@ def page_for(b, w=390, h=844, logs=None):
     pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error','warning') else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERROR: '+str(e)))
     return ctx, pg, errs
+# Propuestas en una maqueta (teléfono): abre la que tiene ese texto y devuelve su tarjeta
+def ver(pg, text):
+    if pg.locator('.viewp').count()==0: pg.click('.vbtn')
+    if pg.locator('.vlist').count()==0 and pg.locator('button[aria-label="Ver la lista"]').count(): pg.click('button[aria-label="Ver la lista"]')
+    if pg.locator('.vlist').count(): pg.click('.pitem:has-text("%s")'%text)
+    c=pg.locator('.toolbar .nitem:has-text("%s")'%text); c.wait_for(); return c
+def cerrar(pg): pg.click('button[aria-label="Cerrar propuestas"]')
+# Lo que va en ⋮ de una propuesta
+def mas(card, label): card.locator('button[aria-label="Más de esta propuesta"]').click(); card.page.click('.sheet .menu-item:has-text("%s")'%label)

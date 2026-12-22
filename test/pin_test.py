@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.mouse.move(gx,gy); pg.mouse.down(); time.sleep(.35); pg.mouse.move((gx+X2)/2,(gy+Y2)/2,steps=4); pg.mouse.move(X2,Y2,steps=4); pg.mouse.up(); time.sleep(.3)
     t=tip(pg); ok(near(t,(.3,.7)),'mantener y arrastrar mueve el pin: la punta queda donde se soltó')
     ok(pg.locator('.pin.draft').count()==1 and pg.locator('.composer').count()==1,'sigue un solo pin y la caja de comentario')
-    pg.fill('.composer textarea','Pin movido a otro lugar'); pg.click('.toolbar .btn.primary:has-text("Guardar")'); pg.wait_for_selector('.nitem:has-text("Pin movido a otro lugar")'); time.sleep(.6)
+    pg.fill('.composer textarea','Pin movido a otro lugar'); pg.click('.toolbar .btn.primary:has-text("Guardar")'); pg.wait_for_selector('.side .nitem:has-text("Pin movido a otro lugar")',state='attached'); time.sleep(.6)
     # mover un pin ya guardado (propio) con Deshacer
     box=pg.locator('.stage-in').bounding_box(); X2,Y2=box['x']+box['width']*.3,box['y']+box['height']*.7
     sv=pg.locator('.pin:not(.draft)'); n0=sv.count(); ok(n0>=1,'pin guardado visible (%d)'%n0)
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.click('#toast button.toast-act'); time.sleep(1.2); t=tip(pg,'.pin[aria-label^="Propuesta"]:last-of-type'); ok(near(t,(.3,.7)),'Deshacer lo regresa a su lugar')
     # editar: un solo pin, mismo número, el editor dice cuál
     num=(pg.locator('.nitem:has-text("Pin movido") .pinno').first.text_content() or '').strip()
-    pg.locator('.nitem:has-text("Pin movido")').locator('button:has-text("Editar")').click(); pg.wait_for_selector('.composer:has-text("Editar el pin")'); time.sleep(.4)
+    mas(ver(pg,'Pin movido'),'Editar'); pg.wait_for_selector('.composer:has-text("Editar el pin")'); time.sleep(.4)
     title=pg.inner_text('.composer-head strong'); ok(title=='Editar el pin '+num,'el editor dice qué pin edita: «%s» (tarjeta %s)'%(title,num))
     nums=pg.eval_on_selector_all('.pin','e=>e.map(x=>x.textContent.trim())'); print(nums)
     ok(nums.count(num)==1,'al editar sale un solo pin con ese número')

@@ -39,10 +39,10 @@ with sync_playwright() as p:
     pg.mouse.up()
     pg.screenshot(path='/tmp/e2e/06_marcas.png')
     pg.fill('.composer textarea','El encabezado verde debería ser más delgado.'); pg.click('.composer .chip:has-text("Cambiar")')
-    pg.click('.toolbar .btn.primary:has-text("Guardar")'); pg.wait_for_selector('.nitem'); ok(pg.locator('.nitem').count()==1,'propuesta guardada')
+    pg.click('.toolbar .btn.primary:has-text("Guardar")'); pg.wait_for_selector('.vbtn'); ok('1 propuesta' in pg.inner_text('.vbtn'),'propuesta guardada')
     time.sleep(.8); ok(pg.locator('.pin').count()==1,'pin visible'); pg.screenshot(path='/tmp/e2e/07_propuesta.png',full_page=True)
     # aprobar
-    pg.click('.nitem button:has-text("Aprobar")'); time.sleep(.5); ok('Aprobado' in pg.locator('.nitem .pill').inner_text(),'aprobada')
+    c=ver(pg,'encabezado verde'); c.locator('button:has-text("Aprobar")').click(); time.sleep(.5); ok('Aprobado' in pg.locator('.toolbar .nitem .stt').inner_text(),'aprobada')
     # prompt
     pg.goto(rev_url+'?t=prompt'); pg.wait_for_selector('textarea.promptbox'); time.sleep(.8)
     t=pg.locator('textarea.promptbox').input_value(); print(t); ok('L1' in t and 'encabezado verde' in t and 'pin 1' in t,'mensaje con la propuesta')

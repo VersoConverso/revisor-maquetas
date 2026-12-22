@@ -15,6 +15,7 @@ import { pref, setPref, prefsReady } from '../prefs.js';
 import { setupToolbar } from './screen/toolbar.js';
 import { setupCompose } from './screen/compose.js';
 import { setupTyping } from './screen/typing.js';
+import { setupViewer, isWide } from './screen/viewer.js';
 import { setupBounce } from './screen/bounce.js';
 import { landed } from './screen/slide.js';
 import { setReturn } from '../scrollback.js';
@@ -51,7 +52,7 @@ export default async (app, rid, sid) => {
       prev ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + prev.id, 'aria-label': 'Anterior', on: { click: (e) => step(e, prev) } }, icon('chevL')) : null,
       next ? el('a', { class: 'iconbtn', href: '#/r/' + rid + '/s/' + next.id, 'aria-label': 'Siguiente', on: { click: (e) => step(e, next) } }, icon('chevR')) : null, menuBtn] }));
 
-  setupZoom(C); setupPins(C); setupTools(C); setupToolbar(C); setupCompose(C); setupTyping(C);
+  setupZoom(C); setupPins(C); setupTools(C); setupToolbar(C); setupCompose(C); setupViewer(C); setupTyping(C);
   setupBounce(stage, stageIn, { enabled: () => S.mode === 'ver' && !C.dragging, slide: C.slide });
 
   const layout = el('div', { class: 'viewer' }, el('div', {}, stageWrap), el('div', { class: 'side stack' },
@@ -59,7 +60,7 @@ export default async (app, rid, sid) => {
       s.opens ? el('p', { class: 'small' }, el('strong', { text: 'Se abre: ' }), ...linkCodes(s.opens, store.screens, rid)) : null,
       s.next ? el('p', { class: 'small' }, el('strong', { text: 'Qué sigue: ' }), ...linkCodes(s.next, store.screens, rid)) : null,
       u.admin && s.source ? el('p', { class: 'small muted' }, 'Origen: ', el('code', { text: s.source })) : null) : null,
-    el('h2', { text: 'Propuestas', style: 'margin-top:0' }), notesBox));
+    el('div', { class: 'side-notes' }, el('h2', { text: 'Propuestas', style: 'margin-top:0' }), notesBox)));
   app.append(el('div', { class: 'page wide', style: 'padding-bottom:16px' }, layout), toolbar);
 
   const shot = C.shot = await getShot(sid);
@@ -87,9 +88,9 @@ export default async (app, rid, sid) => {
     clear(pins);
     if (S.showMarks) for (const n of notesOf(sid)) if (n.pin && n.id !== editId) {
       const num = pinNumber(n);
-      const p = pinEl(num, { cls: S.sel && S.sel !== n.id ? 'dim' : '', label: 'Propuesta ' + num });
+      const p = pinEl(num, { cls: S.sel ? (S.sel === n.id ? 'on' : 'dim') : '', label: 'Propuesta ' + num });
       C.putPin(p, n.pin);
-      p.addEventListener('click', () => select(n.id));
+      p.addEventListener('click', () => (isWide() ? select(n.id) : C.tapNote(n.id)));
       C.bindNotePin(p, n); pins.append(p);
     }
     if (S.draft.pin) {
@@ -107,10 +108,10 @@ export default async (app, rid, sid) => {
   }
   function paintNotes() {
     clear(notesBox);
-    const ns = notesOf(sid);
+    const ns = C.notes();
     if (!ns.length) notesBox.append(el('div', { class: 'empty' }, icon('pin', 28), el('p', { text: 'Aún no hay propuestas en esta pantalla.' }),
-      isLocked() ? null : el('p', { class: 'muted', text: 'Toca «Comentar aquí» abajo y luego el lugar de la maqueta, o usa «Dibujar» para rodear una zona. También puedes solo escribir con «Escribir propuesta».' })));
-    for (const n of ns) notesBox.append(noteCard(n, { selected: S.sel === n.id, onSelect: (x) => select(x.id), onEdit: (x) => C.edit(x), openReplies: n.id === openR }));
+      isLocked() ? null : el('p', { class: 'muted', text: 'Toca «Comentar aquí» abajo y luego el lugar de la maqueta, o usa «Dibujar» para rodear una zona. También puedes solo escribir con «Proponer».' })));
+    for (const n of ns) notesBox.append(noteCard(n, { selected: S.sel === n.id, onSelect: (x) => select(x.id), onEdit: (x) => C.edit(x), openReplies: isWide() && n.id === openR }));
   }
 
   // La guía sale una sola vez por cuenta, no en cada dispositivo
@@ -125,6 +126,7 @@ export default async (app, rid, sid) => {
   C.setMode(); C.paintToolbar(); paintNotes(); draw();
   stage.scrollTop = stage.scrollLeft = 0; landed(); C.slide.prepare();
   onLeave(onChange(() => { paintNotes(); draw(); C.repaint(); }));
-  // Desde un aviso: la propuesta queda completa a la vista y se resalta (espera a que carguen las respuestas)
-  if (S.sel) setTimeout(() => focusCard(notesBox.querySelector('[data-id="' + S.sel + '"]')), openR ? 700 : 350);
+  // Desde un aviso: se abre esa propuesta. En pantalla ancha queda completa a la vista y se resalta (espera a que carguen las respuestas)
+  if (S.sel && !isWide()) { if (notesOf(sid).some((n) => n.id === S.sel)) C.openView(S.sel, { replies: !!openR }); else { S.sel = null; draw(); } }
+  else if (S.sel) setTimeout(() => focusCard(notesBox.querySelector('[data-id="' + S.sel + '"]')), openR ? 700 : 350);
 };

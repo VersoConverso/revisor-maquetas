@@ -156,6 +156,12 @@ export function fmtDate(ts) {
   if (!d) return '';
   return d.toLocaleDateString('es', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 }
+// Hace cuánto, en corto; después de una semana, la fecha
+export function fmtAgo(ts) {
+  const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : new Date(), m = Math.floor((Date.now() - d) / 60000);
+  if (m < 1) return 'ahora'; if (m < 60) return 'hace ' + m + ' min'; if (m < 1440) return 'hace ' + Math.floor(m / 60) + ' h';
+  const days = Math.floor(m / 1440); return days === 1 ? 'hace 1 día' : days < 7 ? 'hace ' + days + ' días' : fmtDate(ts);
+}
 export function initials(n) { return (n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'; }
 export function randomToken(n = 24) {
   const a = new Uint8Array(n); crypto.getRandomValues(a);

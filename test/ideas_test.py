@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg.click('.chip:has-text("Ideas nuevas")'); time.sleep(.3)
     ok(pg.locator('.nitem').count()==2,'filtro «Ideas nuevas» muestra solo las 2 ideas: '+str(pg.locator('.nitem').count()))
     # editar
-    card=pg.locator('.nitem:has-text("Compartir como imagen")'); card.locator('button:has-text("Editar")').click(); pg.wait_for_selector('.sheet h2:has-text("Editar idea")')
+    card=pg.locator('.nitem:has-text("Compartir como imagen")'); mas(card,'Editar'); pg.wait_for_selector('.sheet h2:has-text("Editar idea")')
     pg.fill('.sheet input[aria-label="Título"]','Compartir versículo como imagen'); pg.click('.sheet button:has-text("Guardar")'); time.sleep(1.2)
     ok(pg.locator('.nitem:has-text("Compartir versículo como imagen")').count()==1,'editar la idea')
     # aprobar las dos (admin) en Revisar

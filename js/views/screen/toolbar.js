@@ -52,12 +52,15 @@ export function setupToolbar(C) {
 
   // Deslizar sobre los controles pasa de maqueta con cualquier herramienta (ahí no se dibuja); al escribir un comentario, no
   const slide = C.slide = setupSlide({ frame: C.stage, near: (d) => (d > 0 ? next : prev), size: C.sizeLike, ask: C.hasDraft, go: (s, d, ghost) => C.goTo(s, ghost) });
-  onSwipe(toolbar, slide, () => !S.composing);
+  // Viendo propuestas, ahí se pasa de una propuesta a otra
+  onSwipe(toolbar, { move: (x) => S.view || slide.move(x), cancel: () => slide.cancel(), play: (d) => (S.view ? C.stepView(d) : slide.play(d)) }, () => !S.composing);
 
   C.paintToolbar = () => {
     clear(toolbar);
+    if (S.view && !C.notes().length) { C.dropView(); S.fit = true; } // se borró la única
     toolbar.classList.toggle('compact', !!S.composing && !isLocked());
-    if (isLocked()) { toolbar.append(el('span', { class: 'muted small', text: 'Esta revisión está cerrada: solo lectura.' }), el('div', { class: 'trow' }, C.zoomEl)); return; }
+    if (S.view) { toolbar.append(C.viewerPanel()); C.syncTyping(); C.paintEdges(); C.fitStage(); return; }
+    if (isLocked()) { toolbar.append(el('span', { class: 'muted small', text: 'Esta revisión está cerrada: solo lectura.' }), el('div', { class: 'trow' }, C.zoomEl), C.viewButton()); return; }
     const t = (mode, ic, label) => el('button', { class: 'tool' + (S.mode === mode ? ' on' : ''), 'aria-label': label, 'aria-pressed': S.mode === mode,
       on: { click: () => { S.mode = mode; C.setMode(); C.paintToolbar(); } } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
     const a = (ic, label, fn, dis, on) => el('button', { class: 'tool' + (on ? ' on' : ''), 'aria-label': label, disabled: dis, on: { click: fn } }, icon(ic, 22), el('span', { class: 'lbl', text: label }));
@@ -81,13 +84,15 @@ export function setupToolbar(C) {
       const hintEl = el('div', { class: 'hint has-x' },
         el('button', { class: 'hint-x', 'aria-label': 'Ocultar las ayudas', on: { click: async () => { toast('Ayudas ocultas. Vuelve a mostrarlas en «Mi cuenta».'); await setPref('ayudas', false); } } }, icon('x', 18)), el('span', { text: hint }));
       parts = [pref('ayudas') ? hintEl : null, colors, rowA, rowB,
-        el('button', { class: 'btn primary block', on: { click: () => C.compose() } }, icon(C.hasDraft() ? 'check' : 'plus', 18), C.hasDraft() ? 'Guardar propuesta' : 'Escribir propuesta')];
+        el('div', { class: 'tend' }, C.hasDraft() ? null : C.viewButton(),
+          el('button', { class: 'btn primary', on: { click: () => C.compose() } }, icon(C.hasDraft() ? 'check' : 'plus', 18), C.hasDraft() ? 'Guardar propuesta' : 'Proponer'))];
     }
     toolbar.append(...parts.filter(Boolean));
     C.syncTyping(); C.paintEdges(); C.fitStage();
   };
   // No se reconstruye la barra mientras se escribe en la caja del comentario (se perdería el cursor)
   C.repaint = () => { if (toolbar.querySelector('.sizing')) return; // no cerrar la barra del grosor mientras se usa
+    if (S.view && toolbar.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // se está escribiendo una respuesta
     if (S.composing && toolbar.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') {
       const b = (l) => toolbar.querySelector('button[aria-label="' + l + '"]');
       if (b('Deshacer')) { b('Deshacer').disabled = !S.hist.length; b('Rehacer').disabled = !S.redo.length; } return;
@@ -123,6 +128,6 @@ export function setupToolbar(C) {
     // Sin sumar al historial: «regresar» del teléfono vuelve a la lista, no a cada maqueta recorrida
     C.keepZoom(); if (ghost) handOff(ghost); location.replace('#/r/' + rid + '/s/' + target.id);
   };
-  const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet, .full')) return; if (e.key === 'ArrowLeft') C.goTo(prev); else if (e.key === 'ArrowRight') C.goTo(next); };
+  const onKey = (e) => { if (/input|textarea/i.test(e.target.tagName) || document.querySelector('.sheet, .full')) return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; if (S.view) C.stepView(d); else C.goTo(d > 0 ? next : prev); };
   document.addEventListener('keydown', onKey); onLeave(() => document.removeEventListener('keydown', onKey));
 }
