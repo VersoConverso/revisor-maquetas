@@ -29,5 +29,13 @@ with sync_playwright() as p:
     pg.click('button:has-text("Guardar propuesta")'); pg.wait_for_selector('.toolbar textarea, .sheet textarea'); pg.locator('.toolbar textarea, .sheet textarea').first.fill('Colores'); pg.locator('.toolbar button:text-is("Guardar"), .sheet button:text-is("Guardar")').first.click(); time.sleep(2)
     st=pg.evaluate("async()=>{const m=await import('./js/store.js');return m.notesOf('L2').filter(n=>n.text==='Colores').map(n=>JSON.parse(n.strokes).map(s=>[s.t,s.c,s.w]))[0]}")
     ok(st==[['h','#FFE500',.021],['h','#FF3DA5',.027],['p','#FF1744',.003],['p','#0091FF',.014]],'se guardan color y grosor de cada trazo '+str(st))
+    # encimar resaltados no los hace más opacos (en el borrador, entre propuestas y en la imagen para el mensaje)
+    AL="()=>{const c=document.querySelector('.stage-in canvas');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let m=0;for(let i=3;i<d.length;i+=4)if(d[i]>m)m=d[i];return m}"
+    pg.goto(revurl+'/s/E1'); pg.wait_for_selector('.stage-in img'); time.sleep(.8); base=pg.evaluate(AL)
+    pg.click('button[aria-label=Resaltar]'); [line(.3) for _ in range(5)]; a1=pg.evaluate(AL); pg.screenshot(path='/tmp/i_encimado.png')
+    ok(base==0 and 120<=a1<=135,'cinco resaltados encimados: la misma transparencia que uno (%s de 255)'%a1)
+    r=pg.evaluate('''async()=>{const {paintStrokes}=await import('./js/views/screen/strokes.js');const c=document.createElement('canvas');c.width=c.height=100;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,100,100);
+      const h=(col)=>({strokes:[{t:'h',c:col,w:.05,p:[.1,.5,.9,.5]}]});paintStrokes(x,100,100,[h('#FFE500'),h('#FFE500'),h('#FFE500')]);const a=[...x.getImageData(50,50,1,1).data];
+      paintStrokes(x,100,100,[]);const b=[...x.getImageData(50,10,1,1).data];return [a,b]}'''); ok(abs(r[0][2]-128)<=2 and r[1][:3]==[255,255,255],'entre propuestas y en la imagen tampoco se acumula %s'%r)
     bad=[e for e in errs if 'PAGEERROR' in e]; ok(not bad,'sin errores '+str(bad)); b.close()
 srv.terminate(); print('RESUMEN',sum(OK),'de',len(OK)); sys.exit(0 if all(OK) else 1)

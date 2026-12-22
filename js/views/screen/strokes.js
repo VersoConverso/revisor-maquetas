@@ -8,17 +8,30 @@ export function readTrazo(v) {
 }
 const two = (n) => String(n).padStart(2, '0');
 export const saveTrazo = (t) => t.pencil.c + two(t.pencil.w) + t.hl.c + two(t.hl.w);
-export function paintStrokes(ctx, W, H, strokes, alpha = 1) {
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const s of strokes) {
-    if (!s || !Array.isArray(s.p) || s.p.length < 2) continue;
-    const hl = s.t === 'h';
-    ctx.globalAlpha = (hl ? 0.5 : 1) * alpha; ctx.strokeStyle = /^#[0-9a-fA-F]{6}$/.test(s.c) ? s.c : '#D1242F';
-    ctx.lineWidth = Math.max(1, (hl ? 4 : 1) * (+s.w || 0.005) * W);
-    ctx.beginPath(); ctx.moveTo(s.p[0] * W, s.p[1] * H);
-    if (s.p.length === 2) ctx.lineTo(s.p[0] * W + 0.1, s.p[1] * H);
-    for (let i = 2; i < s.p.length; i += 2) ctx.lineTo(s.p[i] * W, s.p[i + 1] * H);
-    ctx.stroke();
+// Pinta los trazos de varias propuestas: groups = [{ strokes, alpha }].
+// Los resaltados van todos en una sola capa donde cada uno reemplaza lo que tiene debajo: al encimarse no se vuelven más opacos.
+let layer = null;
+export function paintStrokes(ctx, W, H, groups) {
+  const all = groups.flatMap(({ strokes, alpha = 1 }) => strokes.filter((s) => s && Array.isArray(s.p) && s.p.length >= 2).map((s) => ({ s, alpha })));
+  const hls = all.filter((x) => x.s.t === 'h').sort((a, b) => a.alpha - b.alpha); // los atenuados, abajo
+  if (hls.length) {
+    layer = layer || document.createElement('canvas');
+    if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; }
+    const lx = layer.getContext('2d'); lx.clearRect(0, 0, W, H);
+    for (const { s, alpha } of hls) {
+      lx.globalCompositeOperation = 'destination-out'; line(lx, W, H, s, 1);
+      lx.globalCompositeOperation = 'source-over'; line(lx, W, H, s, 0.5 * alpha);
+    }
+    ctx.drawImage(layer, 0, 0);
   }
-  ctx.restore();
+  for (const { s, alpha } of all) if (s.t !== 'h') line(ctx, W, H, s, alpha);
+}
+function line(ctx, W, H, s, alpha) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha = alpha; ctx.strokeStyle = /^#[0-9a-fA-F]{6}$/.test(s.c) ? s.c : '#D1242F';
+  ctx.lineWidth = Math.max(1, (s.t === 'h' ? 4 : 1) * (+s.w || 0.005) * W);
+  ctx.beginPath(); ctx.moveTo(s.p[0] * W, s.p[1] * H);
+  if (s.p.length === 2) ctx.lineTo(s.p[0] * W + 0.1, s.p[1] * H);
+  for (let i = 2; i < s.p.length; i += 2) ctx.lineTo(s.p[i] * W, s.p[i + 1] * H);
+  ctx.stroke(); ctx.restore();
 }

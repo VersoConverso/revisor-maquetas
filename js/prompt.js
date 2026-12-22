@@ -65,7 +65,7 @@ export async function renderAnnotated(sc, notes) {
   const img = await loadImage(src);
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
   const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-  for (const n of notes) paintStrokes(x, c.width, c.height, strokesOf(n));
+  paintStrokes(x, c.width, c.height, notes.map((n) => ({ strokes: strokesOf(n) })));
   const R = Math.max(12, c.width * 0.022);
   for (const n of notes) if (n.pin) {
     const px = n.pin.x * c.width, py = n.pin.y * c.height, cx = px, cy = py - R * 1.5; // la punta apunta al lugar, como en pantalla

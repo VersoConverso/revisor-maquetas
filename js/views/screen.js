@@ -78,9 +78,8 @@ export default async (app, rid, sid) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const W = canvas.width, H = canvas.height, editId = S.draft.editId;
     // la propuesta que se edita no se dibuja aparte: su pin y trazos son los del borrador
-    if (S.showMarks) for (const n of notesOf(sid)) if (n.id !== editId) paintStrokes(ctx, W, H, parse(n), !S.sel || S.sel === n.id ? 1 : 0.35);
-    paintStrokes(ctx, W, H, S.draft.strokes);
-    if (S.cur) paintStrokes(ctx, W, H, [S.cur]);
+    const saved = S.showMarks ? notesOf(sid).filter((n) => n.id !== editId).map((n) => ({ strokes: parse(n), alpha: !S.sel || S.sel === n.id ? 1 : 0.35 })) : [];
+    paintStrokes(ctx, W, H, [...saved, { strokes: S.cur ? [...S.draft.strokes, S.cur] : S.draft.strokes }]);
     if (C.dragging) return; // no reconstruir los pines mientras se arrastra uno
     clear(pins);
     if (S.showMarks) for (const n of notesOf(sid)) if (n.pin && n.id !== editId) {

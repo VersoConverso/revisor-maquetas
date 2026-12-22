@@ -26,8 +26,9 @@ export function openFull(C) {
     clear(pins); const w = inner.clientWidth, h = inner.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
     if (!marks || !w || !h) return;
-    for (const n of notesOf(store.screens[i].id)) {
-      paintStrokes(canvas.getContext('2d'), canvas.width, canvas.height, parse(n), 1);
+    const notes = notesOf(store.screens[i].id);
+    paintStrokes(canvas.getContext('2d'), canvas.width, canvas.height, notes.map((n) => ({ strokes: parse(n) })));
+    for (const n of notes) {
       if (!n.pin) continue;
       const p = pinEl(pinNumber(n)); p.tabIndex = -1; p.style.left = n.pin.x * 100 + '%'; p.style.top = n.pin.y * 100 + '%';
       p.classList.toggle('up', n.pin.y * h < 40); pins.append(p);
