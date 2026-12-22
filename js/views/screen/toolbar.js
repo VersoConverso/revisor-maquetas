@@ -18,36 +18,32 @@ export function setupToolbar(C) {
   const { S, toolbar, prev, next, rid } = C;
   C.hasDraft = () => S.draft.pin || S.draft.strokes.length;
 
-  // Grosor: un botón con el tamaño actual; al tocarlo se abre una barra para deslizar, con − y +
+  // Grosor: al tocar el botón, los colores dejan su lugar a una barra para deslizar.
+  // Mientras se desliza, la muestra sale sobre la maqueta con el ancho que tendrá el trazo.
   function widthBtn(k, T) {
-    const color = T.colores[k.c][0], hl = S.mode === 'hl';
-    const dot = el('span', { class: 'w-dot' }), btn = el('button', { class: 'wbtn', 'aria-label': 'Grosor', title: 'Grosor', 'aria-expanded': false }, dot);
-    dot.style.background = color;
-    const size = () => { dot.style.width = dot.style.height = 4 + k.w * 1.2 + 'px'; };
-    size();
-    btn.addEventListener('click', () => {
-      if (toolbar.querySelector('.wpop')) { shut(); return; }
-      const line = el('span', { class: 'w-line' }), num = el('span', { class: 'w-num' });
-      line.style.background = color; line.style.opacity = hl ? 0.5 : 1;
-      const range = el('input', { type: 'range', min: 1, max: GROSOR_MAX, step: 1, value: k.w, 'aria-label': 'Grosor' });
-      const set = (n, save) => {
-        k.w = Math.min(GROSOR_MAX, Math.max(1, n)); range.value = k.w; num.textContent = k.w; size();
-        line.style.height = Math.max(1, (hl ? 4 : 1) * T.grueso(k.w) * C.stageIn.offsetWidth) + 'px'; // como se verá en la maqueta
-        if (save) setPref('color', saveTrazo(S.trazo));
-      };
-      range.addEventListener('input', () => set(+range.value)); range.addEventListener('change', () => set(+range.value, true));
-      const step = (ic, label, d) => el('button', { class: 'iconbtn', 'aria-label': label, on: { click: () => set(k.w + d, true) } }, icon(ic, 20));
-      const pop = el('div', { class: 'wpop', role: 'group', 'aria-label': 'Grosor' }, el('div', { class: 'w-sample' }, line), el('div', { class: 'w-ctl' }, step('minus', 'Más delgado', -1), range, step('plus', 'Más grueso', 1), num));
-      set(k.w); btn.parentElement.append(pop); btn.setAttribute('aria-expanded', true); btn.classList.add('on');
-      document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', esc, true);
+    const hl = S.mode === 'hl', color = T.colores[k.c][0];
+    const btn = el('button', { class: 'wbtn', 'aria-label': 'Grosor', title: 'Grosor', 'aria-expanded': false }, el('i'), el('i'), el('i'));
+    const range = el('input', { type: 'range', class: 'w-range', min: 1, max: GROSOR_MAX, step: 1, value: k.w, 'aria-label': 'Grosor del trazo' });
+    const ghost = el('span', { class: 'w-ghost' }); let timer = null;
+    range.style.setProperty('--c', color); ghost.style.background = color; ghost.style.opacity = hl ? 0.5 : 1;
+    const thumb = () => range.style.setProperty('--d', 10 + k.w * 0.9 + 'px'); thumb();
+    range.addEventListener('input', () => {
+      k.w = +range.value; thumb();
+      ghost.style.height = Math.max(1, (hl ? 4 : 1) * T.grueso(k.w) * C.stageIn.offsetWidth) + 'px';
+      C.stage.parentElement.append(ghost); clearTimeout(timer); timer = setTimeout(() => ghost.remove(), 900);
     });
-    // Tocar fuera la cierra (y si fue en la maqueta, ya dibuja)
-    const out = (e) => { if (!e.target.closest?.('.wpop, .wbtn')) shut(); };
+    range.addEventListener('change', () => setPref('color', saveTrazo(S.trazo)));
+    const out = (e) => { if (!e.target.closest?.('.inks')) shut(); }; // tocar fuera la cierra (y si fue en la maqueta, ya dibuja)
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
     const shut = () => {
-      toolbar.querySelector('.wpop')?.remove(); btn.setAttribute('aria-expanded', false); btn.classList.remove('on');
+      btn.parentElement?.classList.remove('sizing'); range.remove(); ghost.remove(); clearTimeout(timer); btn.setAttribute('aria-expanded', false);
       document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', esc, true);
     };
+    btn.addEventListener('click', () => {
+      if (range.isConnected) { shut(); return; }
+      btn.parentElement.classList.add('sizing'); btn.before(range); btn.setAttribute('aria-expanded', true);
+      document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', esc, true);
+    });
     onLeave(shut);
     return btn;
   }
@@ -67,7 +63,6 @@ export function setupToolbar(C) {
     const pick = (o) => { Object.assign(k, o); setPref('color', saveTrazo(S.trazo)); C.paintToolbar(); };
     const colors = T ? el('div', { class: 'trow inks' },
       ...T.colores.map(([c, name], i) => el('button', { class: 'dot' + (k.c === i ? ' on' : ''), style: 'background:' + c, 'aria-label': name, 'aria-pressed': k.c === i, on: { click: () => pick({ c: i }) } })),
-      el('span', { class: 'toolsep' }),
       widthBtn(k, T)) : null;
     let parts;
     if (S.composing) {
@@ -95,7 +90,7 @@ export function setupToolbar(C) {
     C.syncTyping(); C.paintEdges(); C.fitStage();
   };
   // No se reconstruye la barra mientras se escribe en la caja del comentario (se perdería el cursor)
-  C.repaint = () => { if (toolbar.querySelector('.wpop')) return; // no cerrar la barra del grosor mientras se usa
+  C.repaint = () => { if (toolbar.querySelector('.sizing')) return; // no cerrar la barra del grosor mientras se usa
     if (S.composing && toolbar.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') {
       const b = (l) => toolbar.querySelector('button[aria-label="' + l + '"]');
       if (b('Deshacer')) { b('Deshacer').disabled = !S.hist.length; b('Rehacer').disabled = !S.redo.length; } return;

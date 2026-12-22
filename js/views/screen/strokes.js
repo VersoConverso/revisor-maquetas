@@ -3,7 +3,7 @@ import { GROSOR_MAX } from '../../config.js';
 export const parse = (n) => { try { const a = JSON.parse(n.strokes || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
 // Último color y grosor (1 a 20) de cada herramienta en seis cifras: color y grosor al dibujar, color y grosor al resaltar
 export function readTrazo(v) {
-  const m = /^([0-4])(\d\d)([0-4])(\d\d)$/.exec(v) || [0, 0, 7, 0, 6], w = (n) => Math.min(GROSOR_MAX, Math.max(1, +n));
+  const m = /^([0-4])(\d\d)([0-4])(\d\d)$/.exec(v) || [0, 0, 7, 0, 12], w = (n) => Math.min(GROSOR_MAX, Math.max(1, +n));
   return { pencil: { c: +m[1], w: w(m[2]) }, hl: { c: +m[3], w: w(m[4]) } };
 }
 const two = (n) => String(n).padStart(2, '0');
